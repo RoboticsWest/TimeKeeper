@@ -2,10 +2,10 @@
 resolver = "3"
 members = ["shared", "server", "client"]
 default-members = ["server"]
-exclude = ["legacy", "import"]
+exclude = ["import"]
 
 [workspace.package]
-version = "0.2.0"
+version = "4.0.0"
 edition = "2024"
 rust-version = "1.98"
 publish = false

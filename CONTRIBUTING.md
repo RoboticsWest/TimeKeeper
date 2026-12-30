@@ -48,5 +48,8 @@ Tests start their own temporary Postgres.
 | `/server` | Server: HTTP + WebSocket API, Discord bot, migrations |
 | `/client` | Dioxus web and desktop client |
 | `/shared` | Types shared by the server and the client |
-| `/legacy` | The previous Flutter client and server, for reference |
-| `/docs` | Documentation for the project |
+
+## Deploying
+Pushing to `main` builds the app (`flake.nix`) and deploys it to staging on atlas,
+`timekeeper.staging.roboticswest.org` (VPN only). Production (`timekeeper.roboticswest.org`) is
+updated from infra's Deploy action with `timekeeper` and `prod`.

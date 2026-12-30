@@ -1,5 +1,0 @@
-# This file is used for deploy variables
-# I.e, version of the app, etc. (major, minor, patch)
-variables:
-  - name: tk_version
-    value: 3.3.0

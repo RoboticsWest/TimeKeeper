@@ -5879,7 +5879,7 @@ dependencies = [
 
 [[package]]
 name = "server"
-version = "0.2.0"
+version = "4.0.0"
 dependencies = [
  "anyhow",
  "argon2",
@@ -5983,7 +5983,7 @@ dependencies = [
 
 [[package]]
 name = "shared"
-version = "0.2.0"
+version = "4.0.0"
 dependencies = [
  "jiff",
  "jiff-sqlx",
