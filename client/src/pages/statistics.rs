@@ -534,7 +534,7 @@ fn Heatmap(rows: Vec<Row>) -> Element {
         p { class: "text-sm opacity-70", "Check-ins by weekday and hour. Darker is busier." }
         div {
           class: "grid gap-[2px] text-xs",
-          style: "grid-template-columns: 2.5rem repeat({columns}, minmax(0, 1fr))",
+          grid_template_columns: "2.5rem repeat({columns}, minmax(0, 1fr))",
           div {}
           for h in hours.iter().copied() {
             div { class: "text-center opacity-60",
@@ -549,17 +549,15 @@ fn Heatmap(rows: Vec<Row>) -> Element {
               {
                   let n = counts[d][h];
                   let pct = if max == 0 { 0.0 } else { 15.0 + 85.0 * count(n) / count(max) };
-                  let style = if n == 0 {
-                      "background: var(--color-base-200)".to_owned()
+                  let fill = if n == 0 {
+                      "var(--color-base-200)".to_owned()
                   } else {
-                      format!(
-                          "background: color-mix(in oklab, var(--color-primary) {pct:.0}%, var(--color-base-200))",
-                      )
+                      format!("color-mix(in oklab, var(--color-primary) {pct:.0}%, var(--color-base-200))")
                   };
                   rsx! {
                     div {
                       class: "h-6 rounded-sm",
-                      style,
+                      background: fill,
                       title: "{name} {h}:00 \u{2013} {fmt::plural(n, \"check-in\", \"check-ins\")}",
                     }
                   }
@@ -617,7 +615,7 @@ fn Locations(rows: Vec<Row>) -> Element {
               div { class: "h-2 rounded-full bg-base-200",
                 div {
                   class: "h-2 rounded-full bg-primary",
-                  style: "width: {secs / max * 100.0:.1}%",
+                  width: "{secs / max * 100.0:.1}%",
                 }
               }
               div { class: "text-xs opacity-60",
