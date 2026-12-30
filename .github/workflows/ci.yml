@@ -68,10 +68,59 @@ jobs:
           # postgresql_embedded looks up Postgres releases on GitHub; avoids anonymous rate limits
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  # infra's build.yml inlined: a public repo can't call a private repo's workflow
   deploy:
     needs: [check, test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: RoboticsWest/infra/.github/workflows/build.yml@main
-    secrets:
-      DEPLOY_APP_CLIENT_ID: ${{ secrets.DEPLOY_APP_CLIENT_ID }}
-      DEPLOY_APP_KEY: ${{ secrets.DEPLOY_APP_KEY }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      # Reads the private repos the build needs (infra, rw-lib, rw-proto) and notifies infra
+      - uses: actions/create-github-app-token@v3
+        id: app-token
+        with:
+          client-id: ${{ secrets.DEPLOY_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DEPLOY_APP_KEY }}
+          owner: ${{ github.repository_owner }}
+
+      - uses: cachix/install-nix-action@v31
+        with:
+          extra_nix_config: |
+            access-tokens = github.com=${{ steps.app-token.outputs.token }}
+
+      - name: Build
+        id: build
+        env:
+          TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          # Cargo git dependencies are fetched with git, which ignores access-tokens: give it the token
+          # as a header, like actions/checkout does
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          export GIT_CONFIG_VALUE_0
+          out=$(nix build .#default --no-link --print-out-paths --print-build-logs)
+          # The whole closure, as a binary cache folder: infra copies the app from it and lets the host
+          # get the rest from cache.nixos.org
+          nix copy --to "file://$PWD/nix-build?compression=zstd" "$out"
+          echo "path=$out" >> "$GITHUB_OUTPUT"
+
+      # Only needed until infra has copied it to the host (minutes); old builds stay on the host
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nix-build
+          path: nix-build/
+          retention-days: 1
+          compression-level: 0
+
+      - name: Notify infra
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          gh api "repos/${{ github.repository_owner }}/infra/dispatches" \
+            -f event_type=app-updated \
+            -f "client_payload[app]=${{ github.event.repository.name }}" \
+            -f "client_payload[path]=${{ steps.build.outputs.path }}" \
+            -f "client_payload[rev]=${{ github.sha }}" \
+            -f "client_payload[run]=${{ github.run_id }}"
