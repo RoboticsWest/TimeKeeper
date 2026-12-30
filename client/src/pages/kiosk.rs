@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, time::Duration};
+use std::time::Duration;
 
 use dioxus::prelude::*;
 use shared::{
@@ -93,66 +93,26 @@ struct Shown {
   outcome: Result<CheckResult, String>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Presence {
-  All,
-  Here,
-  Away,
-}
-
-fn here_now(sessions: &[Session]) -> BTreeMap<Uuid, Timestamp> {
-  let ids: Vec<Uuid> = sessions.iter().map(|s| s.id).collect();
-  live::OPEN
-    .read()
-    .values()
-    .filter(|a| ids.contains(&a.session_id))
-    .map(|a| (a.team_member_id, a.check_in_time))
-    .collect()
-}
-
 pub fn sort_key(name: &str) -> String {
   name.trim_start_matches(|c: char| !c.is_alphanumeric()).to_lowercase()
 }
 
-fn first_letter(name: &str) -> char {
-  name.chars().find(|c| c.is_alphanumeric()).map_or('#', |c| {
-    let c = c.to_ascii_uppercase();
-    if c.is_ascii_alphabetic() { c } else { '#' }
-  })
-}
+const RESULT_MS: u64 = 3500;
 
 #[component]
 pub fn Kiosk() -> Element {
   let mut now = use_signal(Timestamp::now);
-  let mut touched = use_signal(Timestamp::now);
-  let mut selected = use_signal(|| None::<Uuid>);
-  let mut presence = use_signal(|| Presence::All);
-  let mut kind = use_signal(|| None::<MemberType>);
-  let mut search = use_signal(String::new);
   use_future(move || async move {
     loop {
       platform::sleep(Duration::from_secs(1)).await;
-      let at = Timestamp::now();
-      now.set(at);
-      let idle = at.as_secs() - touched.peek().as_secs();
-      if idle >= SELECT_IDLE_SECS && selected.peek().is_some() {
-        selected.set(None);
-      }
-      if idle >= RESET_IDLE_SECS
-        && (!search.peek().is_empty() || *presence.peek() != Presence::All || kind.peek().is_some())
-      {
-        search.set(String::new());
-        presence.set(Presence::All);
-        kind.set(None);
-        document::eval("document.getElementById('tk-tiles')?.scrollTo({top:0,behavior:'smooth'})");
-      }
+      now.set(Timestamp::now());
     }
   });
   let mut shown = use_signal(|| None::<Shown>);
   let mut next_id = use_signal(|| 0_u64);
   let mut link = use_signal(|| None::<String>);
   let mut pin = use_signal(|| false);
-  let mut busy = use_signal(|| None::<Uuid>);
+  let mut picking = use_signal(|| false);
 
   let mut show = move |outcome: Result<CheckResult, String>| {
     let id = next_id() + 1;
@@ -179,198 +139,51 @@ pub fn Kiosk() -> Element {
       run(CheckMethod::Tag(uid), true).await;
     });
   };
-  let tap = move |member: Uuid| {
-    spawn(async move {
-      selected.set(None);
-      busy.set(Some(member));
-      run(CheckMethod::Member(member), false).await;
-      busy.set(None);
-    });
-  };
 
   let can_check = can(Resource::Attendance, Level::Write);
   let pin_enabled = live::SETTINGS.read().as_ref().is_some_and(|s| s.quick_pin_enabled);
   let sessions = device_sessions();
-  let here = here_now(&sessions);
-  let ended = sessions.first().is_some_and(|s| now() > s.end_time);
   let device_location = device::DEVICE.read().location_id.map(location_name);
-
-  let mut members: Vec<TeamMember> = live::TEAM.read().values().cloned().collect();
-  members.sort_by_key(|m| sort_key(&m.name()));
-  let total = members.len();
-  let visible: Vec<TeamMember> = members
-    .into_iter()
-    .filter(|m| kind().is_none_or(|k| m.member_type == k))
-    .filter(|m| match presence() {
-      Presence::All => true,
-      Presence::Here => here.contains_key(&m.id),
-      Presence::Away => !here.contains_key(&m.id),
-    })
-    .filter(|m| ui::matches(&search(), &[&m.name(), &m.first_name, &m.last_name]))
-    .collect();
-  let mut letters: Vec<char> = Vec::new();
-  let visible: Vec<(TeamMember, Option<char>)> = visible
-    .into_iter()
-    .map(|m| {
-      let c = first_letter(&m.name());
-      let anchor = (letters.last() != Some(&c)).then_some(c);
-      if anchor.is_some() {
-        letters.push(c);
-      }
-      (m, anchor)
-    })
-    .collect();
 
   rsx! {
     if can_check {
       scan::Scanner { on_scan }
     }
-    div {
-      class: "flex h-full min-h-0 flex-col",
-      onpointerdown: move |_| touched.set(Timestamp::now()),
-      onkeydown: move |_| touched.set(Timestamp::now()),
-      SessionBar {
-        sessions: sessions.clone(),
-        now: now(),
-        device_location,
-        here: here.len(),
-      }
-      div { class: "flex min-h-0 flex-1",
-        div { class: "flex min-w-0 flex-1 flex-col",
-          div { class: "flex flex-wrap items-center gap-2 border-b border-line bg-base-100 px-4 py-2.5",
-            div { class: "join",
-              for (p , label , count) in [
-                  (Presence::All, "Everyone", total),
-                  (Presence::Here, "Here", here.len()),
-                  (Presence::Away, "Not here", total.saturating_sub(here.len())),
-              ]
-              {
-                button {
-                  class: "btn join-item h-11 gap-2",
-                  class: if presence() == p { "btn-primary" } else { "btn-ghost border-line" },
-                  onclick: move |_| presence.set(p),
-                  "{label}"
-                  span { class: "text-xs opacity-60 tabular-nums", "{count}" }
-                }
-              }
-            }
-            div { class: "join",
-              for (k , label) in [
-                  (None, "All"),
-                  (Some(MemberType::Student), "Students"),
-                  (Some(MemberType::Mentor), "Mentors"),
-              ]
-              {
-                button {
-                  class: "btn join-item h-11",
-                  class: if kind() == k { "btn-primary" } else { "btn-ghost border-line" },
-                  onclick: move |_| kind.set(k),
-                  "{label}"
-                }
-              }
-            }
-            label { class: "input h-11 min-w-48 flex-1",
-              Icon { i: I::Search, class: "size-4 opacity-50" }
-              input {
-                r#type: "search",
-                placeholder: "Find your name",
-                value: "{search}",
-                oninput: move |e| search.set(e.value()),
-              }
-              if !search().is_empty() {
-                button {
-                  class: "btn btn-ghost btn-xs btn-square",
-                  onclick: move |_| search.set(String::new()),
-                  Icon { i: I::X }
-                }
-              }
-            }
-          }
-          div { class: "flex min-h-0 flex-1",
-            div {
-              id: "tk-tiles",
-              class: "min-h-0 flex-1 overflow-y-auto scroll-smooth p-4",
-              if visible.is_empty() {
-                ui::Empty {
-                  text: if total == 0 { "No team members yet." } else { "Nobody matches." },
-                }
-              }
-              div { class: "grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(11.5rem,1fr))]",
-                for (member , anchor) in visible {
-                  Tile {
-                    key: "{member.id}",
-                    anchor,
-                    since: here.get(&member.id).copied(),
-                    now: now(),
-                    overtime: ended,
-                    selected: selected() == Some(member.id),
-                    busy: busy() == Some(member.id),
-                    enabled: can_check,
-                    on_select: move |id| selected.set(Some(id)),
-                    on_cancel: move |()| selected.set(None),
-                    on_confirm: tap,
-                    member,
-                  }
-                }
-              }
-            }
-            if letters.len() > 6 {
-              div { class: "hidden w-9 flex-col items-stretch justify-center border-l border-line bg-base-100 py-2 md:flex",
-                for c in letters.iter().copied() {
-                  button {
-                    class: "flex-1 max-h-8 text-[0.6875rem] font-bold opacity-60 hover:opacity-100 hover:bg-primary/10 hover:text-primary",
-                    onclick: move |_| {
-                        document::eval(
-                            &format!(
-                                "document.querySelector('[data-letter=\"{c}\"]')?.scrollIntoView({{behavior:'smooth',block:'start'}})",
-                            ),
-                        );
-                    },
-                    "{c}"
-                  }
-                }
-              }
-            }
-          }
-        }
-        aside { class: "hidden w-80 shrink-0 flex-col border-l border-line bg-base-100 xl:flex 2xl:w-96",
-          div { class: "flex items-center justify-between border-b border-line px-4 py-3",
-            div { class: "flex items-center gap-2",
-              ui::LiveDot {}
-              span { class: "eyebrow !opacity-80", "Here now" }
-            }
-            span { class: "text-sm font-bold tabular-nums text-success", "{here.len()}" }
-          }
-          div { class: "min-h-0 flex-1",
-            HereNow { here: here.clone(), now: now(), overtime: ended }
-          }
-          if can_check {
-            div { class: "flex flex-col gap-2 border-t border-line p-4",
-              if pin_enabled {
-                button {
-                  class: "btn btn-primary h-14 text-base gap-3",
-                  onclick: move |_| pin.set(true),
-                  Icon { i: I::Hash, class: "size-5" }
-                  "Enter PIN"
-                }
-              }
-              div { class: "flex items-center gap-3 bg-base-200 px-3 py-2.5 text-xs",
-                Icon { i: I::Nfc, class: "size-5 text-primary" }
-                span { class: "opacity-70", "Tap your card on the reader, or tap your name." }
-              }
-            }
-          }
-        }
-      }
-      if can_check && pin_enabled {
-        div { class: "border-t border-line bg-base-100 p-3 xl:hidden",
+    div { class: "flex h-full min-h-0 flex-col gap-4 p-6",
+      if can_check {
+        div { class: "flex flex-wrap items-center justify-center gap-3",
           button {
-            class: "btn btn-primary btn-block h-14 text-base gap-3",
-            onclick: move |_| pin.set(true),
-            Icon { i: I::Hash, class: "size-5" }
-            "Enter PIN"
+            class: "btn btn-primary btn-lg gap-2",
+            onclick: move |_| picking.set(true),
+            Icon { i: I::UserCheck, class: "size-5" }
+            "Check in / out"
+          }
+          if pin_enabled {
+            button {
+              class: "btn btn-outline btn-primary btn-lg gap-2",
+              onclick: move |_| pin.set(true),
+              Icon { i: I::Hash, class: "size-5" }
+              "Sign in with PIN"
+            }
+          }
+          span { class: "flex items-center gap-2 text-sm text-base-content/70",
+            Icon { i: I::Nfc, class: "size-5 text-primary" }
+            "or tap your card"
           }
         }
+      }
+      SessionInfo { sessions: sessions.clone(), now: now(), device_location }
+      CheckedIn { sessions, now: now() }
+    }
+    if picking() {
+      Picker {
+        on_close: move |()| picking.set(false),
+        on_pick: move |member: Uuid| {
+            picking.set(false);
+            spawn(async move {
+                run(CheckMethod::Member(member), false).await;
+            });
+        },
       }
     }
     if pin() {
@@ -402,43 +215,55 @@ pub fn Kiosk() -> Element {
   }
 }
 
-const RESULT_MS: u64 = 3500;
-const SELECT_IDLE_SECS: i64 = 8;
-const RESET_IDLE_SECS: i64 = 60;
+#[component]
+fn SessionInfo(sessions: Vec<Session>, now: Timestamp, device_location: Option<String>) -> Element {
+  let next = sessions.get(1).cloned();
+  let current = sessions.first().cloned();
+  let window = live::SETTINGS.read().as_ref().map_or(0, |s| s.check_in_window_secs);
+  let place = device_location.unwrap_or_else(|| "No location set".to_owned());
+  rsx! {
+    div { class: "grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]",
+      match current {
+          None => rsx! {
+            div { class: "card flex flex-row items-center gap-3 px-5 py-4",
+              Icon { i: I::Calendar, class: "size-5 text-base-content/60" }
+              div {
+                div { class: "font-semibold", "No session scheduled" }
+                div { class: "text-sm text-base-content/70", "{place}" }
+              }
+            }
+          },
+          Some(current) => rsx! {
+            Current { session: current, now, window, place }
+          },
+      }
+      div { class: "card px-5 py-4",
+        div { class: "flex items-center gap-2 text-sm font-semibold text-base-content/70",
+          Icon { i: I::ChevronRight }
+          "Next"
+        }
+        match next {
+            Some(next) => rsx! {
+              div { class: "mt-1 font-semibold", "{fmt::date_time(next.start_time)}" }
+              div { class: "text-sm text-base-content/70",
+                "until {fmt::time(next.end_time)}, {location_name(next.location_id)}"
+              }
+            },
+            None => rsx! {
+              div { class: "mt-1 text-sm text-base-content/70", "Nothing else scheduled" }
+            },
+        }
+      }
+    }
+  }
+}
 
 #[component]
-fn SessionBar(
-  sessions: Vec<Session>,
-  now: Timestamp,
-  device_location: Option<String>,
-  here: usize,
-) -> Element {
-  let (clock, meridiem) = fmt::clock(now);
-  let current = sessions.first().cloned();
-  let next = sessions.get(1).cloned();
-  let place = device_location.clone().unwrap_or_else(|| "No location set".to_owned());
-  let Some(current) = current else {
-    return rsx! {
-      header { class: "flex items-center justify-between gap-6 bg-rail px-6 py-5 text-white",
-        div {
-          div { class: "eyebrow text-white", "{place}" }
-          div { class: "mt-1 text-2xl font-bold", "No session scheduled" }
-          if device_location.is_none() {
-            Link {
-              to: crate::route::Route::DevicePage {},
-              class: "mt-1 inline-block text-sm text-brand-300 underline",
-              "Set this device's location"
-            }
-          }
-        }
-        Clock { clock, meridiem, now }
-      }
-    };
-  };
-  let (start, end) = (current.start_time.as_secs(), current.end_time.as_secs());
-  let t = now.as_secs();
+fn Current(session: Session, now: Timestamp, window: i64, place: String) -> Element {
+  let (start, end, t) = (session.start_time.as_secs(), session.end_time.as_secs(), now.as_secs());
+  let upcoming = t < start - window;
   let (state, label, countdown, color) = if t < start {
-    ("Upcoming", "Starts in", fmt::countdown(start - t), "var(--color-brand-400)")
+    ("Upcoming", "Starts in", fmt::countdown(start - t), "var(--color-primary)")
   } else if t <= end {
     ("In session", "Ends in", fmt::countdown(end - t), "var(--color-success)")
   } else {
@@ -450,7 +275,8 @@ fn SessionBar(
   } else {
     ((t - start) as f64 / (end - start).max(1) as f64).min(1.0) * 100.0
   };
-  let id = current.id;
+  let id = session.id;
+  let here = live::OPEN.read().values().filter(|a| a.session_id == id).count();
   let seen = {
     let attendance = live::ATTENDANCE.read();
     let mut members: Vec<Uuid> =
@@ -462,42 +288,40 @@ fn SessionBar(
   let rsvps = live::RSVPS.read();
   let going =
     rsvps.values().filter(|r| r.session_id == id && r.status == RsvpStatus::Going).count();
+  let not_going =
+    rsvps.values().filter(|r| r.session_id == id && r.status == RsvpStatus::NotGoing).count();
   let show_rsvps = can(Resource::SessionRsvps, Level::Read);
   rsx! {
-    header { class: "bg-rail text-white",
-      div { class: "flex flex-wrap items-center gap-x-8 gap-y-3 px-6 pt-4 pb-3",
+    div {
+      class: "card overflow-hidden",
+      class: if !upcoming { "border-primary/30" },
+      div { class: "flex flex-wrap items-center gap-x-8 gap-y-3 px-5 py-4",
         div { class: "min-w-0",
-          div { class: "flex items-center gap-2",
+          div { class: "flex items-center gap-2 text-sm font-semibold", color,
             ui::LiveDot { color }
-            span { class: "eyebrow !opacity-90", color, "{state}" }
-            span { class: "text-white/40", "\u{00b7}" }
-            span { class: "eyebrow text-white", "{place}" }
+            "{state}"
+            span { class: "font-normal text-base-content/60", "\u{00b7} {place}" }
           }
-          div { class: "mt-1 text-2xl font-bold tracking-tight",
-            "{fmt::time(current.start_time)} \u{2013} {fmt::time(current.end_time)}"
+          div { class: "mt-1 text-xl font-bold",
+            "{fmt::time(session.start_time)} \u{2013} {fmt::time(session.end_time)}"
           }
-          if let Some(next) = next {
-            div { class: "text-xs text-white/50",
-              "Next: {fmt::date_time(next.start_time)}, {location_name(next.location_id)}"
+        }
+        div { class: "flex gap-5 text-sm",
+          Count { icon: I::Users, value: here, label: "here", color: "var(--color-success)" }
+          Count { icon: I::UserCheck, value: seen, label: "seen", color: "var(--color-base-content)" }
+          if show_rsvps {
+            Count { icon: I::Check, value: going, label: "going", color: "var(--color-primary)" }
+            if not_going > 0 {
+              Count { icon: I::X, value: not_going, label: "not going", color: "var(--color-error)" }
             }
           }
         }
-        div { class: "flex gap-px bg-white/10",
-          Stat { label: "Here", value: here.to_string(), color: "var(--color-success)" }
-          Stat { label: "Seen", value: seen.to_string(), color: "#ffffff" }
-          if show_rsvps {
-            Stat { label: "Going", value: going.to_string(), color: "var(--color-brand-300)" }
-          }
-        }
-        div { class: "ml-auto flex items-end gap-8",
-          div { class: "text-right",
-            div { class: "eyebrow text-white", "{label}" }
-            div { class: "text-3xl font-bold tabular-nums", color, "{countdown}" }
-          }
-          Clock { clock, meridiem, now }
+        div { class: "ml-auto text-right",
+          div { class: "text-sm text-base-content/70", "{label}" }
+          div { class: "text-2xl font-bold tabular-nums", color, "{countdown}" }
         }
       }
-      div { class: "h-1.5 bg-white/10",
+      div { class: "h-1 bg-base-200",
         div {
           class: "h-full transition-[width] duration-1000 ease-linear",
           width: "{progress:.2}%",
@@ -509,161 +333,161 @@ fn SessionBar(
 }
 
 #[component]
-fn Stat(label: String, value: String, color: String) -> Element {
+fn Count(icon: I, value: usize, label: String, color: String) -> Element {
   rsx! {
-    div { class: "bg-rail px-4 py-1.5 min-w-20",
-      div { class: "eyebrow text-white", "{label}" }
-      div { class: "text-2xl font-bold tabular-nums", color: "{color}", "{value}" }
+    div { class: "flex items-center gap-1.5",
+      span { color: "{color}",
+        Icon { i: icon }
+      }
+      span { class: "text-lg font-bold tabular-nums", color: "{color}", "{value}" }
+      span { class: "text-base-content/70", "{label}" }
     }
   }
 }
 
 #[component]
-fn Clock(clock: String, meridiem: String, now: Timestamp) -> Element {
-  rsx! {
-    div { class: "text-right",
-      div { class: "text-xs text-white/50", "{fmt::long_date(now)}" }
-      div { class: "flex items-baseline justify-end gap-1.5",
-        span { class: "text-4xl font-bold tabular-nums tracking-tight", "{clock}" }
-        span { class: "text-sm font-semibold text-white/60", "{meridiem}" }
-      }
-    }
-  }
-}
-
-#[component]
-fn Tile(
-  member: TeamMember,
-  anchor: Option<char>,
-  since: Option<Timestamp>,
-  now: Timestamp,
-  overtime: bool,
-  selected: bool,
-  busy: bool,
-  enabled: bool,
-  on_select: EventHandler<Uuid>,
-  on_cancel: EventHandler,
-  on_confirm: EventHandler<Uuid>,
-) -> Element {
-  let id = member.id;
-  let name = member.name();
-  let mentor = member.member_type == MemberType::Mentor;
-  let accent = match since {
-    Some(_) if overtime => "var(--tk-overtime)",
-    Some(_) => "var(--color-success)",
-    None => "transparent",
-  };
-  rsx! {
-    div {
-      class: "tile flex h-[5.5rem] cursor-pointer flex-col justify-center overflow-hidden pl-4 pr-3",
-      class: if since.is_some() { "bg-success/7" },
-      class: if selected { "border-primary ring-2 ring-primary/30" },
-      class: if !enabled { "cursor-default" },
-      "data-letter": anchor.map(String::from),
-      onclick: move |_| {
-          if enabled && !selected && !busy {
-              on_select.call(id);
-          }
-      },
-      div { class: "absolute inset-y-0 left-0 w-1", background: accent }
-      div { class: "flex items-center gap-3",
-        ui::Avatar { name: name.clone(), mentor, class: "size-10 text-sm" }
-        div { class: "min-w-0 flex-1",
-          div { class: "truncate text-sm font-semibold leading-tight", "{name}" }
-          div { class: "mt-1 flex items-center gap-1.5 text-xs",
-            match since {
-                Some(at) => rsx! {
-                  span { class: "size-1.5 shrink-0", background: accent }
-                  span { color: accent, class: "font-semibold", "Here" }
-                  span { class: "opacity-60 tabular-nums", "{fmt::hours((now.as_secs() - at.as_secs()) as f64)}" }
-                },
-                None => rsx! {
-                  span { class: "opacity-50",
-                    if mentor {
-                      "Mentor"
-                    } else {
-                      "Student"
-                    }
-                  }
-                },
-            }
-          }
-        }
-      }
-      if busy {
-        div { class: "absolute inset-0 flex items-center justify-center bg-base-100/80 animate-fade",
-          span { class: "loading loading-spinner loading-md text-primary" }
-        }
-      }
-      if selected {
-        div {
-          class: "absolute inset-0 flex animate-fade",
-          onclick: move |e| e.stop_propagation(),
-          button {
-            class: "flex flex-1 items-center justify-center gap-2 text-sm font-bold text-white",
-            class: if since.is_some() { "bg-neutral" } else { "bg-primary" },
-            onclick: move |_| on_confirm.call(id),
-            Icon { i: if since.is_some() { I::LogOut } else { I::LogIn }, class: "size-5" }
-            if since.is_some() {
-              "Check out"
-            } else {
-              "Check in"
-            }
-          }
-          button {
-            class: "flex w-12 items-center justify-center bg-base-300 hover:bg-base-content/15",
-            "aria-label": "Cancel",
-            onclick: move |_| on_cancel.call(()),
-            Icon { i: I::X, class: "size-5" }
-          }
-        }
-      }
-    }
-  }
-}
-
-#[component]
-fn HereNow(here: BTreeMap<Uuid, Timestamp>, now: Timestamp, overtime: bool) -> Element {
+fn CheckedIn(sessions: Vec<Session>, now: Timestamp) -> Element {
+  let ids: Vec<Uuid> = sessions.iter().map(|s| s.id).collect();
+  let overtime: Vec<Uuid> = sessions.iter().filter(|s| now > s.end_time).map(|s| s.id).collect();
   let team = live::TEAM.read();
-  let mut rows: Vec<(Uuid, String, bool, Timestamp)> = here
-    .iter()
-    .filter_map(|(id, at)| {
-      let m = team.get(&id.to_string())?;
-      Some((*id, m.name(), m.member_type == MemberType::Mentor, *at))
+  let session_place: Vec<(Uuid, String)> =
+    sessions.iter().map(|s| (s.id, location_name(s.location_id))).collect();
+  let mut rows: Vec<(Uuid, String, bool, String, Timestamp, bool)> = live::OPEN
+    .read()
+    .values()
+    .filter(|a| ids.contains(&a.session_id))
+    .filter_map(|a| {
+      let m = team.get(&a.team_member_id.to_string())?;
+      let place =
+        session_place.iter().find(|(id, _)| *id == a.session_id).map(|(_, p)| p.clone())?;
+      Some((
+        a.id,
+        m.name(),
+        m.member_type == MemberType::Mentor,
+        place,
+        a.check_in_time,
+        overtime.contains(&a.session_id),
+      ))
     })
     .collect();
-  rows.sort_by_key(|r| std::cmp::Reverse(r.3));
-  if rows.is_empty() {
-    return rsx! {
-      ui::Empty { text: "Nobody is checked in yet." }
-    };
-  }
+  rows.sort_by(|a, b| b.4.cmp(&a.4).then_with(|| a.1.cmp(&b.1)));
   let count = rows.len();
   rsx! {
-    ui::AutoScroll {
-      items: count,
-      render: move |()| {
-          rsx! {
-            div { class: "flex flex-col pb-2",
-              for (id , name , mentor , at) in rows.clone() {
-                div {
-                  key: "{id}",
-                  class: "flex items-center gap-3 border-b border-line/60 px-4 py-2.5 animate-flash",
-                  ui::Avatar { name: name.clone(), mentor, class: "size-8 text-[0.6875rem]" }
-                  div { class: "min-w-0 flex-1",
-                    div { class: "truncate text-sm font-semibold", "{name}" }
-                    div { class: "text-xs opacity-55", "since {fmt::time(at)}" }
-                  }
-                  span {
-                    class: "text-xs font-semibold tabular-nums",
-                    color: if overtime { "var(--tk-overtime)" } else { "var(--color-success)" },
-                    "{fmt::hours((now.as_secs() - at.as_secs()) as f64)}"
+    div { class: "card flex min-h-0 flex-1 flex-col overflow-hidden",
+      div { class: "grid grid-cols-[2fr_1fr_1fr_1fr_1fr] border-b border-line px-5 py-3 text-sm font-semibold text-base-content/75",
+        span { "Team member ({count})" }
+        span { "Type" }
+        span { "Location" }
+        span { "Time in" }
+        span { class: "text-right", "Here for" }
+      }
+      div { class: "min-h-0 flex-1",
+        if rows.is_empty() {
+          ui::Empty { text: "Nobody is checked in." }
+        } else {
+          ui::AutoScroll {
+            items: count,
+            secs_per_item: 2.0,
+            render: move |()| rsx! {
+              div {
+                for (id , name , mentor , place , at , late) in rows.clone() {
+                  div {
+                    key: "{id}",
+                    class: "grid grid-cols-[2fr_1fr_1fr_1fr_1fr] items-center px-5 py-2.5 even:bg-base-200/60",
+                    span { class: "truncate font-semibold", "{name}" }
+                    span {
+                      span { class: if mentor { "badge bg-brand-700 text-white border-0" } else { "badge bg-primary/12 text-primary border-0" },
+                        if mentor {
+                          "Mentor"
+                        } else {
+                          "Student"
+                        }
+                      }
+                    }
+                    span { class: "truncate text-base-content/80", "{place}" }
+                    span { class: "tabular-nums", "{fmt::time(at)}" }
+                    span {
+                      class: "text-right font-semibold tabular-nums",
+                      color: if late { "var(--tk-overtime)" } else { "var(--color-success)" },
+                      "{fmt::hours((now.as_secs() - at.as_secs()) as f64)}"
+                    }
                   }
                 }
               }
-            }
+            },
           }
-      },
+        }
+      }
+    }
+  }
+}
+
+#[component]
+fn Picker(on_close: EventHandler, on_pick: EventHandler<Uuid>) -> Element {
+  let mut search = use_signal(String::new);
+  let open: Vec<(Uuid, Timestamp)> =
+    live::OPEN.read().values().map(|a| (a.team_member_id, a.check_in_time)).collect();
+  let mut members: Vec<TeamMember> = live::TEAM
+    .read()
+    .values()
+    .filter(|m| ui::matches(&search(), &[&m.name(), &m.first_name, &m.last_name]))
+    .cloned()
+    .collect();
+  members.sort_by_key(|m| sort_key(&m.name()));
+  rsx! {
+    ui::Modal { title: "Check in / out", on_close, wide: true,
+      label { class: "input input-lg mb-3 w-full",
+        Icon { i: I::Search, class: "size-5 text-base-content/50" }
+        input {
+          r#type: "search",
+          placeholder: "Type your name",
+          onmounted: move |e| async move {
+              let _ = e.set_focus(true).await;
+          },
+          value: "{search}",
+          oninput: move |e| search.set(e.value()),
+        }
+      }
+      div { class: "-mx-2 flex max-h-[60vh] flex-col overflow-y-auto",
+        if members.is_empty() {
+          ui::Empty { text: "Nobody matches." }
+        }
+        for member in members {
+          {
+              let since = open.iter().find(|(id, _)| *id == member.id).map(|(_, at)| *at);
+              let id = member.id;
+              rsx! {
+                button {
+                  key: "{member.id}",
+                  class: "flex items-center gap-3 px-2 py-2 text-left hover:bg-base-200",
+                  onclick: move |_| on_pick.call(id),
+                  ui::Avatar {
+                    name: member.name(),
+                    mentor: member.member_type == MemberType::Mentor,
+                    class: "size-9 text-xs",
+                  }
+                  div { class: "min-w-0 flex-1",
+                    div { class: "truncate font-semibold", "{member.name()}" }
+                    if let Some(at) = since {
+                      div { class: "text-sm text-success", "Here since {fmt::time(at)}" }
+                    }
+                  }
+                  if since.is_some() {
+                    span { class: "btn btn-sm btn-outline gap-1.5",
+                      Icon { i: I::LogOut }
+                      "Check out"
+                    }
+                  } else {
+                    span { class: "btn btn-sm btn-primary gap-1.5",
+                      Icon { i: I::LogIn }
+                      "Check in"
+                    }
+                  }
+                }
+              }
+          }
+        }
+      }
     }
   }
 }
@@ -741,7 +565,7 @@ fn ResultScreen(
             Icon { i: icon, class: "size-9" }
           }
           div {
-            div { class: "text-xs font-semibold uppercase tracking-[0.14em] text-white/80",
+            div { class: "text-sm font-semibold text-white/85",
               "{eyebrow}"
             }
             div { class: "mt-1 text-2xl font-bold leading-tight", "{title}" }
@@ -836,7 +660,7 @@ fn PinPad(on_close: EventHandler, on_submit: EventHandler<String>) -> Element {
             }
             button {
               r#type: "button",
-              class: "key h-16 !text-sm uppercase tracking-wider",
+              class: "key h-16 !text-base",
               onclick: move |_| code.set(String::new()),
               "Clear"
             }
@@ -860,7 +684,7 @@ fn PinPad(on_close: EventHandler, on_submit: EventHandler<String>) -> Element {
             r#type: "submit",
             class: "btn btn-primary btn-block mt-3 h-14 text-base",
             disabled: code().is_empty(),
-            "Check in / out"
+            "Enter"
           }
         }
       }

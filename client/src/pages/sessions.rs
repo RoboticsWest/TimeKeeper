@@ -209,7 +209,7 @@ pub fn Sessions() -> Element {
                     if session.finished {
                       span { class: "badge badge-ghost", "Finished" }
                     } else if session.start_time <= now {
-                      span { class: "inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-success",
+                      span { class: "inline-flex items-center gap-1.5 text-xs font-semibold text-success",
                         ui::LiveDot {}
                         "Active"
                       }

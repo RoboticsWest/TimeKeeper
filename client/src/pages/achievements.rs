@@ -133,7 +133,7 @@ fn Badge(achievement: Achievement) -> Element {
         div { class: "flex items-baseline justify-between gap-2",
           span { class: "truncate font-semibold", "{a.name}" }
           span {
-            class: "text-[0.625rem] font-bold uppercase tracking-[0.12em]",
+            class: "text-xs font-bold",
             color,
             "{a.rarity()}"
           }

@@ -30,7 +30,6 @@ pub enum I {
   Backspace,
   Download,
   Menu,
-  ChevronLeft,
   ChevronRight,
   Zap,
   Refresh,
@@ -126,7 +125,6 @@ impl I {
       }
       Self::Download => &["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5", "M12 15V3"],
       Self::Menu => &["M4 6h16", "M4 12h16", "M4 18h16"],
-      Self::ChevronLeft => &["m15 18-6-6 6-6"],
       Self::ChevronRight => &["m9 18 6-6-6-6"],
       Self::Zap => &["M13 2 3 14h9l-1 8 10-12h-9l1-8Z"],
       Self::Refresh => &[

@@ -122,7 +122,3 @@ pub fn clock(at: Timestamp) -> (String, String) {
   let local = at.in_zone(&zone());
   (local.strftime("%-I:%M").to_string(), local.strftime("%p").to_string())
 }
-
-pub fn long_date(at: Timestamp) -> String {
-  at.in_zone(&zone()).strftime("%A %-d %B").to_string()
-}

@@ -200,7 +200,7 @@ fn Podium(rank: usize, row: Row, overtime: bool) -> Element {
       class: if first { "py-8" } else { "py-5" },
       div { class: "absolute inset-x-0 top-0 h-[3px]", background: color }
       div {
-        class: "flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em]",
+        class: "flex items-center gap-1.5 text-sm font-bold",
         color,
         Icon { i: I::Trophy, class: "size-4" }
         "#{rank}"

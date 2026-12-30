@@ -162,8 +162,7 @@ fn Frame() -> Element {
   use_future(live::run);
   let route = use_route::<Route>();
   let mut dismissed = use_signal(|| false);
-  let mut collapsed = use_signal(|| None::<bool>);
-  let mut drawer = use_signal(|| false);
+  let mut open = use_signal(|| false);
   #[cfg(feature = "desktop")]
   use_effect(|| {
     let kiosk = device::DEVICE.read().kiosk_mode;
@@ -171,9 +170,14 @@ fn Frame() -> Element {
     window.set_fullscreen(kiosk);
     window.set_always_on_top(kiosk);
   });
-  let on_kiosk = route == (Route::Kiosk {});
-  let narrow = collapsed().unwrap_or(on_kiosk);
   let username = live::ME.read().as_ref().map(|me| me.user.username.clone()).unwrap_or_default();
+  let groups: Vec<(&'static str, Vec<NavItem>)> = nav()
+    .into_iter()
+    .map(|(group, items)| {
+      (group, items.into_iter().filter(|i| i.needs.is_none_or(|(r, l)| can(r, l))).collect())
+    })
+    .collect();
+  let rail = groups.iter().map(|(_, items)| items.len()).sum::<usize>() > 2;
   let blocked = live::ME.read().is_some()
     && nav()
       .into_iter()
@@ -195,107 +199,94 @@ fn Frame() -> Element {
     Link::Offline => ("var(--color-error)", "Offline"),
   };
   rsx! {
-    div { class: "flex h-dvh overflow-hidden",
-      if drawer() {
-        div {
-          class: "fixed inset-0 z-30 bg-black/50 animate-fade lg:hidden",
-          onclick: move |_| drawer.set(false),
-        }
-      }
-      aside {
-        class: "bg-rail text-white fixed inset-y-0 left-0 z-40 flex flex-col transition-[width,transform] duration-200 lg:static lg:translate-x-0",
-        class: if narrow { "lg:w-16" } else { "lg:w-60" },
-        class: if drawer() { "w-60 translate-x-0" } else { "w-60 -translate-x-full" },
-        div { class: "flex h-16 items-center border-b border-white/8 px-4",
-          if narrow {
-            img { src: CHEVRONS, class: "hidden h-6 lg:block mx-auto" }
-            img { src: LOGO_WHITE, class: "h-8 lg:hidden" }
-          } else {
-            img { src: LOGO_WHITE, class: "h-8" }
-          }
-        }
-        nav { class: "flex-1 overflow-y-auto overflow-x-hidden py-3",
-          for (group, items) in nav() {
-            div { class: "px-5 pt-4 pb-1.5 text-[0.625rem] font-semibold uppercase tracking-[0.14em] text-white/35",
-              class: if narrow { "lg:invisible lg:h-3 lg:p-0" },
-              "{group}"
-            }
-            for item in items.into_iter().filter(|i| i.needs.is_none_or(|(r, l)| can(r, l))) {
-              Link {
-                to: item.route.clone(),
-                class: if item.route == route { "rail-link active" } else { "rail-link" },
-                title: "{item.label}",
-                onclick: move |_| drawer.set(false),
-                Icon { i: item.icon, class: "size-[1.125rem]" }
-                span { class: if narrow { "lg:hidden" }, "{item.label}" }
-              }
-            }
-          }
-        }
-        div { class: "border-t border-white/8 p-3 flex flex-col gap-2",
-          div {
-            class: "flex items-center gap-2 px-1 text-xs text-white/60",
-            class: if narrow { "lg:justify-center" },
-            title: "{link_label}",
-            ui::LiveDot { color: link_color }
-            span { class: if narrow { "lg:hidden" }, "{link_label}" }
-          }
-          div {
-            class: "flex items-center gap-2",
-            class: if narrow { "lg:flex-col" },
-            div {
-              class: "flex min-w-0 flex-1 items-center gap-2",
-              class: if narrow { "lg:hidden" },
-              span { class: "flex size-7 items-center justify-center bg-white/10 text-[0.6875rem] font-bold",
-                "{ui::initials(&username)}"
-              }
-              span { class: "truncate text-sm", "{username}" }
-            }
-            button {
-              class: "btn btn-ghost btn-sm btn-square text-white/70 hover:text-white hover:bg-white/10 border-0",
-              title: "Sign out",
-              onclick: move |_| live::sign_out(),
-              Icon { i: I::LogOut }
-            }
-            button {
-              class: "btn btn-ghost btn-sm btn-square text-white/70 hover:text-white hover:bg-white/10 border-0 hidden lg:inline-flex",
-              title: if narrow { "Expand" } else { "Collapse" },
-              onclick: move |_| collapsed.set(Some(!narrow)),
-              Icon { i: if narrow { I::ChevronRight } else { I::ChevronLeft } }
-            }
-          }
-        }
-      }
-      div { class: "flex min-w-0 flex-1 flex-col",
-        div { class: "flex h-14 items-center gap-3 border-b border-line bg-base-100 px-3 lg:hidden",
+    div { class: "flex h-dvh flex-col overflow-hidden",
+      header { class: "z-30 flex h-14 shrink-0 items-center gap-3 border-b border-line bg-base-100 px-3",
+        if rail {
           button {
             class: "btn btn-ghost btn-square",
             "aria-label": "Menu",
-            onclick: move |_| drawer.set(true),
+            onclick: move |_| open.set(!open()),
             Icon { i: I::Menu, class: "size-5" }
           }
-          img { src: LOGO, class: "h-7" }
         }
-        if let Some(text) = maintenance.filter(|_| !dismissed()) {
-          div {
-            role: "alert",
-            class: "flex items-center gap-3 bg-warning px-4 py-2 text-sm text-warning-content animate-fade",
-            Icon { i: I::Warning }
-            span { class: "flex-1", "{text}" }
-            button {
-              class: "btn btn-xs btn-ghost",
-              onclick: move |_| dismissed.set(true),
-              "Dismiss"
+        Link { to: Route::Kiosk {}, class: "flex items-center gap-3 px-1",
+          img { src: LOGO, class: "h-8" }
+          span { class: "hidden border-l border-line pl-3 font-bold sm:inline", "TimeKeeper" }
+        }
+        div { class: "ml-auto flex items-center gap-2",
+          span { class: "mr-2 hidden items-center gap-2 text-sm text-base-content/70 sm:flex",
+            ui::LiveDot { color: link_color }
+            "{link_label}"
+          }
+          if !rail {
+            Link {
+              to: Route::DevicePage {},
+              class: "btn btn-ghost btn-square",
+              title: "This device",
+              Icon { i: I::Monitor, class: "size-5" }
+            }
+          }
+          span { class: "hidden text-sm font-semibold md:inline", "{username}" }
+          button {
+            class: "btn btn-ghost gap-2",
+            onclick: move |_| live::sign_out(),
+            Icon { i: I::LogOut }
+            span { class: "hidden sm:inline", "Sign out" }
+          }
+        }
+      }
+      if let Some(text) = maintenance.filter(|_| !dismissed()) {
+        div {
+          role: "alert",
+          class: "flex items-center gap-3 bg-warning px-4 py-2 text-sm text-warning-content",
+          Icon { i: I::Warning }
+          span { class: "flex-1", "{text}" }
+          button {
+            class: "btn btn-xs btn-ghost",
+            onclick: move |_| dismissed.set(true),
+            "Dismiss"
+          }
+        }
+      }
+      if LINK() == Link::Offline {
+        div { class: "flex items-center gap-2 bg-error px-4 py-1.5 text-sm text-error-content",
+          Icon { i: I::Refresh, class: "size-4 animate-spin" }
+          "Lost the server. Trying again\u{2026}"
+        }
+      }
+      div { class: "relative flex min-h-0 flex-1",
+        if rail {
+          if open() {
+            div {
+              class: "absolute inset-0 z-10 bg-black/20 animate-fade",
+              onclick: move |_| open.set(false),
+            }
+          }
+          nav {
+            class: "absolute inset-y-0 left-0 z-20 flex flex-col overflow-y-auto overflow-x-hidden border-r border-line bg-base-100 py-2 transition-[width,transform] duration-200",
+            class: if open() { "w-60 translate-x-0 shadow-xl" } else { "w-16 -translate-x-full md:translate-x-0" },
+            for (group , items) in groups {
+              div {
+                class: "px-5 pt-3 pb-1 text-xs font-semibold text-base-content/55 whitespace-nowrap",
+                class: if !open() { "invisible h-3 !p-0" },
+                "{group}"
+              }
+              for item in items {
+                Link {
+                  to: item.route.clone(),
+                  class: if item.route == route { "rail-link active" } else { "rail-link" },
+                  title: "{item.label}",
+                  onclick: move |_| open.set(false),
+                  Icon { i: item.icon, class: "size-5" }
+                  span { class: if !open() { "hidden" }, "{item.label}" }
+                }
+              }
             }
           }
         }
-        if LINK() == Link::Offline {
-          div { class: "flex items-center gap-2 bg-error px-4 py-1.5 text-sm text-error-content animate-fade",
-            Icon { i: I::Refresh, class: "size-4 animate-spin" }
-            "Lost the server. Trying again\u{2026}"
-          }
-        }
-        main { class: "relative flex-1 overflow-y-auto overflow-x-hidden",
+        main {
+          class: "min-w-0 flex-1 overflow-y-auto overflow-x-hidden",
+          class: if rail { "md:pl-16" },
           if blocked {
             ui::Page { title: "No access",
               ui::Empty { text: "This login can't open this page." }

@@ -150,29 +150,29 @@ pub fn Page(
   children: Element,
 ) -> Element {
   rsx! {
-    div { class: "sticky top-0 z-20 border-b border-line bg-app/85 backdrop-blur",
-      div { class: "flex flex-wrap items-center justify-between gap-3 px-6 py-4",
+    div { class: "mx-auto flex max-w-[90rem] flex-col gap-5 p-6 animate-rise",
+      div { class: "flex flex-wrap items-end justify-between gap-3",
         div { class: "min-w-0",
-          h1 { class: "text-xl font-bold tracking-tight", "{title}" }
+          h1 { class: "text-2xl font-bold", "{title}" }
           if !subtitle.is_empty() {
-            p { class: "text-xs opacity-60 mt-0.5", "{subtitle}" }
+            p { class: "mt-1 text-sm text-base-content/70", "{subtitle}" }
           }
         }
         div { class: "flex flex-wrap items-center gap-2", {actions} }
       }
+      {children}
     }
-    div { class: "animate-rise flex flex-col gap-4 p-6", {children} }
   }
 }
 
 #[component]
 pub fn Field(label: String, #[props(default)] hint: String, children: Element) -> Element {
   rsx! {
-    fieldset { class: "fieldset",
-      legend { class: "fieldset-legend", "{label}" }
+    fieldset { class: "fieldset gap-1.5 py-2",
+      legend { class: "fieldset-legend pb-1 text-sm font-semibold", "{label}" }
       {children}
       if !hint.is_empty() {
-        p { class: "label whitespace-normal", "{hint}" }
+        p { class: "text-[0.8125rem] leading-snug text-base-content/70", "{hint}" }
       }
     }
   }

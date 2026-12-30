@@ -55,17 +55,19 @@ pub fn Setup() -> Element {
     };
   };
   rsx! {
-    ui::Page { title: "Setup",
-      div { role: "tablist", class: "tabs tabs-box w-fit flex-wrap",
-        for (t, name) in TABS {
-          a {
-            role: "tab",
-            class: if tab() == t { "tab tab-active" } else { "tab" },
-            onclick: move |_| tab.set(t),
-            "{name}"
+    ui::Page { title: "Setup", subtitle: "Settings shared by every device.",
+      div { class: "grid items-start gap-6 lg:grid-cols-[13rem_minmax(0,52rem)]",
+        nav { class: "card flex flex-row flex-wrap p-1.5 lg:sticky lg:top-0 lg:flex-col",
+          for (t , name) in TABS {
+            button {
+              class: "rail-link !m-0 !h-10 text-left",
+              class: if tab() == t { "active" },
+              onclick: move |_| tab.set(t),
+              "{name}"
+            }
           }
         }
-      }
+        div { class: "flex min-w-0 flex-col gap-5",
       match tab() {
           Tab::Sessions => rsx! {
             SessionsTab { settings: current }
@@ -89,6 +91,8 @@ pub fn Setup() -> Element {
             SystemTab { settings: current }
           },
       }
+        }
+      }
     }
   }
 }
@@ -96,14 +100,14 @@ pub fn Setup() -> Element {
 #[component]
 fn Section(title: String, #[props(default)] text: String, children: Element) -> Element {
   rsx! {
-    div { class: "card bg-base-100",
-      div { class: "card-body",
-        h2 { class: "card-title", "{title}" }
+    section { class: "card overflow-hidden",
+      div { class: "border-b border-line bg-base-200/50 px-6 py-4",
+        h2 { class: "text-base font-bold", "{title}" }
         if !text.is_empty() {
-          p { class: "text-sm opacity-70", "{text}" }
+          p { class: "mt-1 text-sm text-base-content/70", "{text}" }
         }
-        {children}
       }
+      div { class: "flex flex-col divide-y divide-line px-6 py-1 [&>*]:py-3", {children} }
     }
   }
 }
@@ -116,18 +120,18 @@ fn Toggle(
   on_change: EventHandler<bool>,
 ) -> Element {
   rsx! {
-    label { class: "flex items-start gap-3 py-2 cursor-pointer",
+    label { class: "flex cursor-pointer items-center justify-between gap-6",
+      div {
+        div { class: "text-sm font-semibold", "{label}" }
+        if !hint.is_empty() {
+          div { class: "mt-0.5 text-[0.8125rem] leading-snug text-base-content/70", "{hint}" }
+        }
+      }
       input {
         r#type: "checkbox",
-        class: "toggle toggle-primary mt-1",
+        class: "toggle toggle-primary shrink-0",
         checked,
         onchange: move |e| on_change.call(e.checked()),
-      }
-      div {
-        div { class: "font-semibold", "{label}" }
-        if !hint.is_empty() {
-          div { class: "text-sm opacity-70", "{hint}" }
-        }
       }
     }
   }
@@ -159,7 +163,7 @@ fn SaveBar(draft: Signal<Settings>) -> Element {
   rsx! {
     if writable {
       div { class: "flex justify-end",
-        button { class: "btn btn-primary", onclick: move |_| save(draft()), "Save" }
+        button { class: "btn btn-primary min-w-28", onclick: move |_| save(draft()), "Save changes" }
       }
     }
   }

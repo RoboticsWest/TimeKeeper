@@ -141,7 +141,7 @@ pub fn AttendancePage() -> Element {
                   match a.check_out_time {
                       Some(out) => rsx! { "{fmt::date(out)} {fmt::time(out)}" },
                       None => rsx! {
-                        span { class: "inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-success",
+                        span { class: "inline-flex items-center gap-1.5 text-xs font-semibold text-success",
                           ui::LiveDot {}
                           "Checked in"
                         }

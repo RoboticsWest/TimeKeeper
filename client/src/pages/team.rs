@@ -61,15 +61,6 @@ pub fn Team() -> Element {
     .cloned()
     .collect();
   members.sort_by(|a, b| (&a.last_name, &a.first_name).cmp(&(&b.last_name, &b.first_name)));
-  let (students, mentors) = live::TEAM.read().values().fold((0, 0), |(s, m), member| {
-    if member.member_type == MemberType::Mentor { (s, m + 1) } else { (s + 1, m) }
-  });
-  let carded = {
-    let mut ids: Vec<Uuid> = live::TAGS.read().values().map(|t| t.team_member_id).collect();
-    ids.sort_unstable();
-    ids.dedup();
-    ids.len()
-  };
   rsx! {
     ui::Page {
       title: "Team",
@@ -114,32 +105,6 @@ pub fn Team() -> Element {
           }
         }
       },
-      div { class: "grid grid-cols-2 gap-3 md:grid-cols-4 stagger",
-        ui::Kpi {
-          label: "Students",
-          value: students.to_string(),
-          icon: I::Users,
-        }
-        ui::Kpi {
-          label: "Mentors",
-          value: mentors.to_string(),
-          icon: I::Shield,
-          accent: "var(--color-neutral)",
-        }
-        ui::Kpi {
-          label: "Here now",
-          value: open.len().to_string(),
-          icon: I::UserCheck,
-          accent: "var(--color-success)",
-        }
-        ui::Kpi {
-          label: "With a card",
-          value: format!("{}%", carded * 100 / all.max(1)),
-          sub: format!("{carded} of {all}"),
-          icon: I::Card,
-          accent: "var(--color-info)",
-        }
-      }
       div { class: "card overflow-hidden",
         div { class: "flex flex-wrap items-center gap-2 border-b border-line p-3",
           label { class: "input min-w-56 flex-1",
