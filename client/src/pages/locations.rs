@@ -6,6 +6,7 @@ use shared::{
 
 use crate::{
   api, fmt,
+  icons::{I, Icon},
   live::{self, can},
   ui::{self, done},
 };
@@ -38,15 +39,17 @@ pub fn Locations() -> Element {
       actions: rsx! {
         if write {
           button {
-            class: "btn btn-primary",
+            class: "btn btn-primary gap-2",
             onclick: move |_| dialog.set(Some(Dialog::Edit(None))),
+            Icon { i: I::Plus }
             "Add location"
           }
         }
         if delete {
           button {
-            class: "btn btn-outline btn-error",
+            class: "btn btn-ghost text-error gap-2",
             onclick: move |_| dialog.set(Some(Dialog::Clear)),
+            Icon { i: I::Trash }
             "Clear unused"
           }
         }
@@ -74,22 +77,24 @@ pub fn Locations() -> Element {
                 td { class: "text-right",
                   if write {
                     button {
-                      class: "btn btn-sm btn-ghost",
+                      class: "btn btn-sm btn-ghost btn-square",
+                      title: "Rename",
                       onclick: {
                           let l = location.clone();
                           move |_| dialog.set(Some(Dialog::Edit(Some(l.clone()))))
                       },
-                      "Rename"
+                      Icon { i: I::Pencil }
                     }
                   }
                   if delete && used == 0 {
                     button {
-                      class: "btn btn-sm btn-ghost text-error",
+                      class: "btn btn-sm btn-ghost btn-square text-error",
+                      title: "Delete",
                       onclick: {
                           let l = location.clone();
                           move |_| dialog.set(Some(Dialog::Delete(l.clone())))
                       },
-                      "Delete"
+                      Icon { i: I::Trash }
                     }
                   }
                 }
@@ -185,7 +190,7 @@ fn LocationDialog(location: Option<Location>, on_close: EventHandler) -> Element
         }
         div { class: "modal-action",
           button {
-            class: "btn",
+            class: "btn btn-ghost",
             r#type: "button",
             onclick: move |_| on_close.call(()),
             "Cancel"

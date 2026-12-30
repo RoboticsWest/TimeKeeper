@@ -9,6 +9,7 @@ use shared::{
 
 use crate::{
   api, fmt,
+  icons::{I, Icon},
   live::{self, can},
   ui::{self, done},
 };
@@ -72,8 +73,9 @@ pub fn AttendancePage() -> Element {
       actions: rsx! {
         if delete {
           button {
-            class: "btn btn-outline btn-error",
+            class: "btn btn-ghost text-error gap-2",
             onclick: move |_| dialog.set(Some(Dialog::Clear)),
+            Icon { i: I::Trash }
             "Clear all"
           }
         }
@@ -139,7 +141,10 @@ pub fn AttendancePage() -> Element {
                   match a.check_out_time {
                       Some(out) => rsx! { "{fmt::date(out)} {fmt::time(out)}" },
                       None => rsx! {
-                        span { class: "badge badge-success", "Checked in" }
+                        span { class: "inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-success",
+                          ui::LiveDot {}
+                          "Checked in"
+                        }
                       },
                   }
                 }
@@ -154,22 +159,24 @@ pub fn AttendancePage() -> Element {
                 td { class: "text-right whitespace-nowrap",
                   if write {
                     button {
-                      class: "btn btn-sm btn-ghost",
+                      class: "btn btn-sm btn-ghost btn-square",
+                      title: "Edit",
                       onclick: {
                           let a = a.clone();
                           move |_| dialog.set(Some(Dialog::Edit(a.clone())))
                       },
-                      "Edit"
+                      Icon { i: I::Pencil }
                     }
                   }
                   if delete {
                     button {
-                      class: "btn btn-sm btn-ghost text-error",
+                      class: "btn btn-sm btn-ghost btn-square text-error",
+                      title: "Delete",
                       onclick: {
                           let a = a.clone();
                           move |_| dialog.set(Some(Dialog::Delete(a.clone())))
                       },
-                      "Delete"
+                      Icon { i: I::Trash }
                     }
                   }
                 }
@@ -298,7 +305,7 @@ fn EditDialog(row: Attendance, on_close: EventHandler) -> Element {
         }
         div { class: "modal-action",
           button {
-            class: "btn",
+            class: "btn btn-ghost",
             r#type: "button",
             onclick: move |_| on_close.call(()),
             "Cancel"

@@ -7,6 +7,7 @@ use shared::{
 
 use crate::{
   api, fmt,
+  icons::{I, Icon},
   live::{self, can},
   platform,
   ui::{self, Tone, done, toast},
@@ -556,12 +557,12 @@ fn DiscordTab(settings: Settings) -> Element {
             }
           }
           button {
-            class: "btn",
+            class: "btn btn-ghost",
             onclick: move |_| import(MemberType::Student),
             "Import as students"
           }
           button {
-            class: "btn",
+            class: "btn btn-ghost",
             onclick: move |_| import(MemberType::Mentor),
             "Import as mentors"
           }
@@ -680,18 +681,18 @@ fn DataTab() -> Element {
       text: "CSV files in the same format the imports read, for backups and moving data.",
       div { class: "flex flex-wrap gap-2",
         button {
-          class: "btn",
+          class: "btn btn-ghost",
           onclick: move |_| export_members(MemberType::Student),
           "Export students"
         }
         button {
-          class: "btn",
+          class: "btn btn-ghost",
           onclick: move |_| export_members(MemberType::Mentor),
           "Export mentors"
         }
-        button { class: "btn", onclick: move |_| export_schedule(), "Export schedule" }
+        button { class: "btn gap-2", onclick: move |_| export_schedule(), Icon { i: I::Download } "Export schedule" }
         if can(Resource::Attendance, Level::Read) {
-          button { class: "btn", onclick: move |_| export_attendance(), "Export attendance" }
+          button { class: "btn gap-2", onclick: move |_| export_attendance(), Icon { i: I::Download } "Export attendance" }
         }
       }
     }

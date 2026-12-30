@@ -10,6 +10,7 @@ use shared::{
 
 use crate::{
   api, fmt,
+  icons::{I, Icon},
   live::{self, can},
   ui::{self, done},
 };
@@ -67,11 +68,16 @@ pub fn Sessions() -> Element {
   seen.sort_unstable();
   seen.dedup();
   let stats = [
-    ("Total", all.len()),
-    ("Active", all.iter().filter(|s| !s.finished && s.start_time <= now).count()),
-    ("Upcoming", all.iter().filter(|s| s.start_time > now).count()),
-    ("This month", this_month.count()),
-    ("Members seen", seen.len()),
+    ("Total", all.len(), "var(--color-neutral)", I::Calendar),
+    (
+      "Active",
+      all.iter().filter(|s| !s.finished && s.start_time <= now).count(),
+      "var(--color-success)",
+      I::Activity,
+    ),
+    ("Upcoming", all.iter().filter(|s| s.start_time > now).count(), "var(--color-info)", I::Clock),
+    ("This month", this_month.count(), "var(--color-primary)", I::Calendar),
+    ("Members seen", seen.len(), "var(--tk-overtime)", I::Users),
   ];
   rsx! {
     ui::Page {
@@ -91,24 +97,28 @@ pub fn Sessions() -> Element {
         }
         if write {
           button {
-            class: "btn btn-primary",
+            class: "btn btn-primary gap-2",
             onclick: move |_| dialog.set(Some(Dialog::Edit(None))),
+            Icon { i: I::Plus }
             "Add session"
           }
         }
         if delete {
           button {
-            class: "btn btn-outline btn-error",
+            class: "btn btn-ghost text-error gap-2",
             onclick: move |_| dialog.set(Some(Dialog::Clear)),
+            Icon { i: I::Trash }
             "Clear all"
           }
         }
       },
-      div { class: "stats bg-base-100 stats-vertical sm:stats-horizontal",
-        for (label, value) in stats {
-          div { class: "stat",
-            div { class: "stat-title", "{label}" }
-            div { class: "stat-value text-2xl", "{value}" }
+      div { class: "grid grid-cols-2 gap-3 md:grid-cols-5 stagger",
+        for (label , value , accent , icon) in stats {
+          ui::Kpi {
+            label,
+            value: value.to_string(),
+            accent,
+            icon,
           }
         }
       }
@@ -199,7 +209,10 @@ pub fn Sessions() -> Element {
                     if session.finished {
                       span { class: "badge badge-ghost", "Finished" }
                     } else if session.start_time <= now {
-                      span { class: "badge badge-success", "Active" }
+                      span { class: "inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-success",
+                        ui::LiveDot {}
+                        "Active"
+                      }
                     } else {
                       span { class: "badge badge-info badge-soft",
                         "Scheduled"
@@ -208,31 +221,34 @@ pub fn Sessions() -> Element {
                   }
                   td { class: "text-right whitespace-nowrap",
                     button {
-                      class: "btn btn-sm btn-ghost",
+                      class: "btn btn-sm btn-ghost gap-1",
                       onclick: {
                           let s = session.clone();
                           move |_| dialog.set(Some(Dialog::Details(s.clone())))
                       },
                       "Details"
+                      Icon { i: I::ChevronRight, class: "size-3.5" }
                     }
                     if write {
                       button {
-                        class: "btn btn-sm btn-ghost",
+                        class: "btn btn-sm btn-ghost btn-square",
+                        title: "Edit",
                         onclick: {
                             let s = session.clone();
                             move |_| dialog.set(Some(Dialog::Edit(Some(s.clone()))))
                         },
-                        "Edit"
+                        Icon { i: I::Pencil }
                       }
                     }
                     if delete {
                       button {
-                        class: "btn btn-sm btn-ghost text-error",
+                        class: "btn btn-sm btn-ghost btn-square text-error",
+                        title: "Delete",
                         onclick: {
                             let s = session.clone();
                             move |_| dialog.set(Some(Dialog::Delete(s.clone())))
                         },
-                        "Delete"
+                        Icon { i: I::Trash }
                       }
                     }
                   }
@@ -496,7 +512,7 @@ fn SessionDialog(session: Option<Session>, on_close: EventHandler) -> Element {
           }
           div { class: "modal-action",
             button {
-              class: "btn",
+              class: "btn btn-ghost",
               r#type: "button",
               onclick: move |_| on_close.call(()),
               "Cancel"
@@ -566,9 +582,6 @@ fn Details(session: Session, on_close: EventHandler) -> Element {
             }
           }
         }
-      }
-      div { class: "modal-action",
-        button { class: "btn", onclick: move |_| on_close.call(()), "Close" }
       }
     }
   }

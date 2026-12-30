@@ -9,6 +9,7 @@ use shared::{
 
 use crate::{
   api, fmt,
+  icons::{I, Icon},
   live::{self, can},
   ui::{self, done},
 };
@@ -84,15 +85,17 @@ pub fn Notifications() -> Element {
       actions: rsx! {
         if write {
           button {
-            class: "btn btn-primary",
+            class: "btn btn-primary gap-2",
             onclick: move |_| dialog.set(Some(Dialog::Add)),
+            Icon { i: I::Plus }
             "Add notification"
           }
         }
         if delete {
           button {
-            class: "btn btn-outline btn-error",
+            class: "btn btn-ghost text-error gap-2",
             onclick: move |_| dialog.set(Some(Dialog::Clear)),
+            Icon { i: I::Trash }
             "Clear all"
           }
         }
@@ -137,9 +140,10 @@ pub fn Notifications() -> Element {
                 td { class: "text-right whitespace-nowrap",
                   if write && n.status == NotificationStatus::Pending {
                     button {
-                      class: "btn btn-sm btn-ghost",
+                      class: "btn btn-sm btn-ghost btn-square",
+                      title: "Cancel",
                       onclick: move |_| set_status(n.id, NotificationStatus::Cancelled),
-                      "Cancel"
+                      Icon { i: I::X }
                     }
                   }
                   if write
@@ -151,19 +155,21 @@ pub fn Notifications() -> Element {
                       )
                   {
                     button {
-                      class: "btn btn-sm btn-ghost",
+                      class: "btn btn-sm btn-ghost btn-square",
+                      title: "Retry",
                       onclick: move |_| set_status(n.id, NotificationStatus::Pending),
-                      "Retry"
+                      Icon { i: I::Refresh }
                     }
                   }
                   if delete {
                     button {
-                      class: "btn btn-sm btn-ghost text-error",
+                      class: "btn btn-sm btn-ghost btn-square text-error",
+                      title: "Delete",
                       onclick: {
                           let n = n.clone();
                           move |_| dialog.set(Some(Dialog::Delete(n.clone())))
                       },
-                      "Delete"
+                      Icon { i: I::Trash }
                     }
                   }
                 }
@@ -312,7 +318,7 @@ fn AddDialog(on_close: EventHandler) -> Element {
         }
         div { class: "modal-action",
           button {
-            class: "btn",
+            class: "btn btn-ghost",
             r#type: "button",
             onclick: move |_| on_close.call(()),
             "Cancel"

@@ -1,7 +1,14 @@
 use dioxus::prelude::*;
-use shared::api::{Achievement, MemberStats};
+use shared::{
+  api::{Achievement, MemberStats},
+  model::MemberType,
+};
 
-use crate::{fmt, live, ui};
+use crate::{
+  fmt,
+  icons::{I, Icon},
+  live, ui,
+};
 
 fn clock(minutes: Option<i64>) -> String {
   minutes.map_or_else(
@@ -43,26 +50,36 @@ pub fn Achievements() -> Element {
           Badge { key: "{a.key}", achievement: a.clone() }
         }
       }
-      h2 { class: "text-xl font-bold mt-4", "Members" }
-      input {
-        class: "input w-full",
-        placeholder: "Search by name or title\u{2026}",
-        value: "{search}",
-        oninput: move |e| search.set(e.value()),
+      div { class: "mt-2 flex flex-wrap items-center justify-between gap-3",
+        h2 { class: "card-title", "Members" }
+        label { class: "input w-full sm:w-80",
+          Icon { i: I::Search, class: "size-4 opacity-50" }
+          input {
+            r#type: "search",
+            placeholder: "Search by name or title\u{2026}",
+            value: "{search}",
+            oninput: move |e| search.set(e.value()),
+          }
+        }
       }
       div { class: "grid gap-3 sm:grid-cols-2 xl:grid-cols-3",
         for m in members {
           button {
             key: "{m.team_member_id}",
-            class: "card bg-base-100 text-left hover:bg-base-200",
+            class: "tile flex items-center gap-3 p-3 text-left",
             onclick: {
                 let m = m.clone();
                 move |_| picked.set(Some(m.clone()))
             },
-            div { class: "card-body p-4",
-              div { class: "font-semibold", "{m.name}" }
-              div { class: "text-sm text-primary", "{m.title}" }
-              div { class: "text-lg",
+            ui::Avatar {
+              name: m.name.clone(),
+              mentor: m.member_type == MemberType::Mentor,
+              class: "size-11 text-sm",
+            }
+            div { class: "min-w-0 flex-1",
+              div { class: "truncate font-semibold", "{m.name}" }
+              div { class: "truncate text-xs font-semibold text-primary", "{m.title}" }
+              div { class: "mt-1 truncate text-sm tracking-wide",
                 {
                     m.earned
                         .iter()
@@ -71,6 +88,10 @@ pub fn Achievements() -> Element {
                         .collect::<String>()
                 }
               }
+            }
+            div { class: "text-right",
+              div { class: "text-lg font-bold tabular-nums", "{m.earned.len()}" }
+              div { class: "eyebrow", "earned" }
             }
           }
         }
@@ -86,20 +107,44 @@ pub fn Achievements() -> Element {
   }
 }
 
+fn tier_color(rarity: &str) -> &'static str {
+  match rarity {
+    "Legendary" => "var(--tk-gold)",
+    "Rare" => "#8b5cf6",
+    "Uncommon" => "var(--color-info)",
+    "Common" => "var(--color-success)",
+    _ => "var(--tk-silver)",
+  }
+}
+
 #[component]
 fn Badge(achievement: Achievement) -> Element {
   let a = achievement;
-  let pct = format!("{:.0}", a.rarity_pct());
+  let pct = a.rarity_pct();
+  let color = tier_color(a.rarity());
   rsx! {
-    div { class: "card bg-base-100",
-      div { class: "card-body p-4 flex-row items-center gap-4",
-        span { class: "text-4xl", "{a.emoji}" }
-        div { class: "flex-1",
-          div { class: "font-semibold", "{a.name}" }
-          div { class: "text-sm opacity-70", "{a.how}" }
-          div { class: "text-xs mt-1",
-            span { class: "badge badge-sm badge-soft badge-primary", "{a.rarity()}" }
-            " {a.holders} of {a.total_members} ({pct}%)"
+    div { class: "panel flex items-stretch overflow-hidden",
+      div {
+        class: "flex w-16 shrink-0 items-center justify-center border-r border-line text-3xl",
+        background: "color-mix(in oklab, {color} 14%, transparent)",
+        "{a.emoji}"
+      }
+      div { class: "flex min-w-0 flex-1 flex-col gap-1 px-4 py-3",
+        div { class: "flex items-baseline justify-between gap-2",
+          span { class: "truncate font-semibold", "{a.name}" }
+          span {
+            class: "text-[0.625rem] font-bold uppercase tracking-[0.12em]",
+            color,
+            "{a.rarity()}"
+          }
+        }
+        div { class: "text-xs opacity-65", "{a.how}" }
+        div { class: "mt-1 flex items-center gap-2",
+          div { class: "h-1 flex-1 bg-base-200",
+            div { class: "grow-bar h-full", width: "{pct:.1}%", background: color }
+          }
+          span { class: "text-[0.6875rem] tabular-nums opacity-60",
+            "{a.holders}/{a.total_members}"
           }
         }
       }
@@ -143,9 +188,9 @@ fn Profile(member: MemberStats, achievements: Vec<Achievement>, on_close: EventH
       p { class: "text-sm opacity-70 mb-4", "{m.title_reason}" }
       div { class: "grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4",
         for (label, value) in facts {
-          div { class: "rounded-box bg-base-200 p-3",
-            div { class: "text-xs opacity-60", "{label}" }
-            div { class: "font-semibold", "{value}" }
+          div { class: "border border-line bg-base-200/60 p-3",
+            div { class: "eyebrow", "{label}" }
+            div { class: "mt-1 font-bold tabular-nums", "{value}" }
           }
         }
       }
@@ -162,9 +207,6 @@ fn Profile(member: MemberStats, achievements: Vec<Achievement>, on_close: EventH
             }
           }
         }
-      }
-      div { class: "modal-action",
-        button { class: "btn", onclick: move |_| on_close.call(()), "Close" }
       }
     }
   }

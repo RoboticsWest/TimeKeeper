@@ -9,7 +9,9 @@ use shared::{
 };
 
 use crate::{
-  fmt, live, platform,
+  fmt,
+  icons::{I, Icon},
+  live, platform,
   ui::{self, Tone, toast},
 };
 
@@ -207,29 +209,40 @@ pub fn Statistics() -> Element {
   let session_count = rows.iter().map(|r| r.session).collect::<HashSet<_>>().len();
   let people = rows.iter().map(|r| r.member).collect::<HashSet<_>>().len();
   let visits = rows.iter().map(|r| (r.session, r.member)).collect::<HashSet<_>>().len();
+  let avg_people = if session_count == 0 {
+    "\u{2014}".to_owned()
+  } else {
+    format!("{:.1} people on average", count(visits) / count(session_count))
+  };
+  let avg_visit = if rows.is_empty() {
+    "\u{2014}".to_owned()
+  } else {
+    fmt::hours(total.total_secs() / count(rows.len()))
+  };
   let kpis = [
-    ("Total hours", fmt::hours(total.total_secs())),
-    ("Regular", fmt::hours(total.regular_secs)),
-    ("Overtime", format!("{} ({})", fmt::hours(total.overtime_secs), share(total))),
-    ("Sessions", session_count.to_string()),
-    ("People", people.to_string()),
-    ("Check-ins", rows.len().to_string()),
     (
-      "Avg visit",
-      if rows.is_empty() {
-        "\u{2014}".into()
-      } else {
-        fmt::hours(total.total_secs() / count(rows.len()))
-      },
+      "Total hours",
+      fmt::hours(total.total_secs()),
+      format!("{} regular", fmt::hours(total.regular_secs)),
+      "var(--color-primary)",
+      I::Clock,
     ),
     (
-      "Avg / session",
-      if session_count == 0 {
-        "\u{2014}".into()
-      } else {
-        format!("{:.1} people", count(visits) / count(session_count))
-      },
+      "Overtime",
+      fmt::hours(total.overtime_secs),
+      format!("{} of all hours", share(total)),
+      "var(--tk-overtime)",
+      I::Zap,
     ),
+    (
+      "People",
+      people.to_string(),
+      fmt::plural(rows.len(), "check-in", "check-ins"),
+      "var(--color-success)",
+      I::Users,
+    ),
+    ("Sessions", session_count.to_string(), avg_people, "var(--color-info)", I::Calendar),
+    ("Avg visit", avg_visit, "per check-in".to_owned(), "var(--color-neutral)", I::Timer),
   ];
   let picked_rows: Vec<Row> = picked()
     .map(|d| rows.iter().filter(|r| bucket_of(r.day, grain) == d).cloned().collect())
@@ -238,7 +251,7 @@ pub fn Statistics() -> Element {
     ui::Page {
       title: "Statistics",
       subtitle: "{start.strftime(\"%-d %b %Y\")} \u{2013} {end.strftime(\"%-d %b %Y\")}",
-      div { class: "flex flex-wrap gap-2 items-center",
+      actions: rsx! {
         select {
           class: "select w-44",
           onchange: move |e| {
@@ -280,12 +293,15 @@ pub fn Statistics() -> Element {
           option { value: "student", "Students" }
           option { value: "mentor", "Mentors" }
         }
-      }
-      div { class: "grid grid-cols-2 md:grid-cols-4 gap-2",
-        for (title, value) in kpis {
-          div { class: "rounded-box bg-base-100 p-4",
-            div { class: "text-xs opacity-60", "{title}" }
-            div { class: "text-xl font-bold", "{value}" }
+      },
+      div { class: "grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5 stagger",
+        for (label , value , sub , accent , icon) in kpis {
+          ui::Kpi {
+            label,
+            value,
+            sub,
+            accent,
+            icon,
           }
         }
       }
@@ -723,7 +739,7 @@ fn Members(rows: Vec<Row>, team: BTreeMap<String, TeamMember>, start: Date, end:
             }
             "Overtime only"
           }
-          button { class: "btn", onclick: export, "Export CSV" }
+          button { class: "btn btn-sm gap-2", onclick: export, Icon { i: I::Download } "Export CSV" }
         }
         div { class: "overflow-x-auto",
           table { class: "table table-sm",
@@ -821,9 +837,6 @@ fn DayInspector(
             }
           }
         }
-      }
-      div { class: "modal-action",
-        button { class: "btn", onclick: move |_| on_close.call(()), "Close" }
       }
     }
   }

@@ -11,6 +11,7 @@ use shared::{
 
 use crate::{
   api, fmt,
+  icons::{I, Icon},
   live::{self, can},
   pages::kiosk::check,
   ui::{self, Tone, done, toast},
@@ -22,6 +23,10 @@ enum Dialog {
   Delete(TeamMember),
   Check(TeamMember),
   Clear(Vec<MemberType>, &'static str),
+}
+
+fn open_at(member: Uuid) -> Option<Timestamp> {
+  live::OPEN.read().values().find(|a| a.team_member_id == member).map(|a| a.check_in_time)
 }
 
 fn tags_of(member: Uuid) -> Vec<RfidTag> {
@@ -56,29 +61,32 @@ pub fn Team() -> Element {
     .cloned()
     .collect();
   members.sort_by(|a, b| (&a.last_name, &a.first_name).cmp(&(&b.last_name, &b.first_name)));
+  let (students, mentors) = live::TEAM.read().values().fold((0, 0), |(s, m), member| {
+    if member.member_type == MemberType::Mentor { (s, m + 1) } else { (s + 1, m) }
+  });
+  let carded = {
+    let mut ids: Vec<Uuid> = live::TAGS.read().values().map(|t| t.team_member_id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    ids.len()
+  };
   rsx! {
     ui::Page {
       title: "Team",
       subtitle: if members.len() == all { fmt::plural(all, "member", "members") } else { format!("{} of {all} members", members.len()) },
       actions: rsx! {
-        if write {
-          button {
-            class: "btn btn-primary",
-            onclick: move |_| dialog.set(Some(Dialog::Edit(None))),
-            "Add member"
-          }
-        }
         if delete {
           div { class: "dropdown dropdown-end",
             div {
               tabindex: "0",
               role: "button",
-              class: "btn btn-outline btn-error",
-              "Clear\u{2026}"
+              class: "btn btn-ghost text-error gap-2",
+              Icon { i: I::Trash }
+              "Clear"
             }
             ul {
               tabindex: "0",
-              class: "dropdown-content menu bg-base-100 rounded-box w-48 shadow z-10",
+              class: "dropdown-content menu bg-base-100 w-48 z-10",
               li {
                 a { onclick: move |_| dialog.set(Some(Dialog::Clear(vec![MemberType::Student], "every student"))),
                   "Students"
@@ -97,133 +105,198 @@ pub fn Team() -> Element {
             }
           }
         }
+        if write {
+          button {
+            class: "btn btn-primary gap-2",
+            onclick: move |_| dialog.set(Some(Dialog::Edit(None))),
+            Icon { i: I::Plus }
+            "Add member"
+          }
+        }
       },
-      div { class: "flex flex-wrap gap-2",
-        input {
-          class: "input flex-1 min-w-48",
-          placeholder: "Search by first, last or display name\u{2026}",
-          value: "{search}",
-          oninput: move |e| search.set(e.value()),
+      div { class: "grid grid-cols-2 gap-3 md:grid-cols-4 stagger",
+        ui::Kpi {
+          label: "Students",
+          value: students.to_string(),
+          icon: I::Users,
         }
-        select {
-          class: "select w-40",
-          onchange: move |e| {
-              kind
-                  .set(
-                      match e.value().as_str() {
-                          "student" => Some(MemberType::Student),
-                          "mentor" => Some(MemberType::Mentor),
-                          _ => None,
-                      },
-                  )
-          },
-          option { value: "", "Everyone" }
-          option { value: "student", "Students" }
-          option { value: "mentor", "Mentors" }
+        ui::Kpi {
+          label: "Mentors",
+          value: mentors.to_string(),
+          icon: I::Shield,
+          accent: "var(--color-neutral)",
         }
-        select {
-          class: "select w-44",
-          onchange: move |e| {
-              linked
-                  .set(
-                      match e.value().as_str() {
-                          "yes" => Some(true),
-                          "no" => Some(false),
-                          _ => None,
-                      },
-                  )
-          },
-          option { value: "", "Any Discord link" }
-          option { value: "yes", "Linked" }
-          option { value: "no", "Not linked" }
+        ui::Kpi {
+          label: "Here now",
+          value: open.len().to_string(),
+          icon: I::UserCheck,
+          accent: "var(--color-success)",
+        }
+        ui::Kpi {
+          label: "With a card",
+          value: format!("{}%", carded * 100 / all.max(1)),
+          sub: format!("{carded} of {all}"),
+          icon: I::Card,
+          accent: "var(--color-info)",
         }
       }
-      div { class: "card bg-base-100 overflow-x-auto",
-        table { class: "table",
-          thead {
-            tr {
-              th { "Name" }
-              th { "Type" }
-              th { "Cards" }
-              th { "Discord" }
-              if write {
-                th { "PIN" }
-              }
-              th { "Status" }
-              th {}
+      div { class: "card overflow-hidden",
+        div { class: "flex flex-wrap items-center gap-2 border-b border-line p-3",
+          label { class: "input min-w-56 flex-1",
+            Icon { i: I::Search, class: "size-4 opacity-50" }
+            input {
+              r#type: "search",
+              placeholder: "Search by first, last or display name\u{2026}",
+              value: "{search}",
+              oninput: move |e| search.set(e.value()),
             }
           }
-          tbody {
-            for member in members {
-              tr { key: "{member.id}",
-                td {
-                  div { class: "font-semibold", "{member.name()}" }
-                  if member.display_name.as_deref().is_some_and(|d| !d.trim().is_empty()) {
-                    div { class: "text-xs opacity-60",
-                      "{member.first_name} {member.last_name}"
-                    }
-                  }
-                }
-                td {
-                  span { class: "badge badge-soft",
-                    "{fmt::member_type(member.member_type)}"
-                  }
-                }
-                td { class: "text-xs",
-                  {tags_of(member.id).iter().map(|t| t.tag.clone()).collect::<Vec<_>>().join(", ")}
-                }
-                td {
-                  if member.discord_id.as_deref().is_some_and(|d| !d.is_empty()) {
-                    span { class: "badge badge-success badge-soft",
-                      "Linked"
-                    }
-                  } else {
-                    span { class: "badge badge-ghost", "Not linked" }
-                  }
-                }
+          div { class: "join",
+            for (k , label) in [
+                (None, "All"),
+                (Some(MemberType::Student), "Students"),
+                (Some(MemberType::Mentor), "Mentors"),
+            ]
+            {
+              button {
+                class: "btn join-item btn-sm h-10",
+                class: if kind() == k { "btn-primary" } else { "btn-ghost border-line" },
+                onclick: move |_| kind.set(k),
+                "{label}"
+              }
+            }
+          }
+          select {
+            class: "select w-44",
+            onchange: move |e| {
+                linked
+                    .set(
+                        match e.value().as_str() {
+                            "yes" => Some(true),
+                            "no" => Some(false),
+                            _ => None,
+                        },
+                    )
+            },
+            option { value: "", "Any Discord link" }
+            option { value: "yes", "Linked" }
+            option { value: "no", "Not linked" }
+          }
+        }
+        div { class: "overflow-x-auto",
+          table { class: "table",
+            thead {
+              tr {
+                th { "Name" }
+                th { "Type" }
+                th { "Cards" }
+                th { "Discord" }
                 if write {
-                  td { class: "font-mono",
-                    {member.quick_pin.clone().unwrap_or_default()}
-                  }
+                  th { "PIN" }
                 }
-                td {
-                  if open.contains(&member.id) {
-                    span { class: "badge badge-success", "Checked in" }
-                  }
-                }
-                td { class: "text-right whitespace-nowrap",
-                  if check_others {
-                    button {
-                      class: "btn btn-sm btn-ghost",
-                      onclick: {
-                          let m = member.clone();
-                          move |_| dialog.set(Some(Dialog::Check(m.clone())))
-                      },
-                      if open.contains(&member.id) {
-                        "Check out"
-                      } else {
-                        "Check in"
+                th { "Status" }
+                th {}
+              }
+            }
+            tbody {
+              for member in members {
+                tr { key: "{member.id}",
+                  td {
+                    div { class: "flex items-center gap-3",
+                      ui::Avatar {
+                        name: member.name(),
+                        mentor: member.member_type == MemberType::Mentor,
+                        class: "size-8 text-[0.6875rem]",
+                      }
+                      div {
+                        div { class: "font-semibold", "{member.name()}" }
+                        if member.display_name.as_deref().is_some_and(|d| !d.trim().is_empty()) {
+                          div { class: "text-xs opacity-55",
+                            "{member.first_name} {member.last_name}"
+                          }
+                        }
                       }
                     }
                   }
-                  if write {
-                    button {
-                      class: "btn btn-sm btn-ghost",
-                      onclick: {
-                          let m = member.clone();
-                          move |_| dialog.set(Some(Dialog::Edit(Some(m.clone()))))
-                      },
-                      "Edit"
+                  td {
+                    span {
+                      class: "badge",
+                      class: if member.member_type == MemberType::Mentor { "bg-brand-700 text-white border-0" } else { "bg-primary/12 text-primary border-0" },
+                      "{fmt::member_type(member.member_type)}"
                     }
                   }
-                  if delete {
-                    button {
-                      class: "btn btn-sm btn-ghost text-error",
-                      onclick: {
-                          let m = member.clone();
-                          move |_| dialog.set(Some(Dialog::Delete(m.clone())))
-                      },
-                      "Delete"
+                  td {
+                    {
+                        let tags = tags_of(member.id);
+                        let list = tags.iter().map(|t| t.tag.clone()).collect::<Vec<_>>().join(", ");
+                        rsx! {
+                          if tags.is_empty() {
+                            span { class: "opacity-30", "\u{2014}" }
+                          } else {
+                            span { class: "inline-flex items-center gap-1.5 text-xs", title: "{list}",
+                              Icon { i: I::Card, class: "size-3.5 text-info" }
+                              span { class: "tabular-nums", "{tags.len()}" }
+                            }
+                          }
+                        }
+                    }
+                  }
+                  td {
+                    if member.discord_id.as_deref().is_some_and(|d| !d.is_empty()) {
+                      span { class: "inline-flex items-center gap-1.5 text-xs",
+                        span { class: "size-1.5 bg-[#5865f2]" }
+                        "Linked"
+                      }
+                    } else {
+                      span { class: "text-xs opacity-40", "Not linked" }
+                    }
+                  }
+                  if write {
+                    td { class: "font-mono text-xs tracking-widest",
+                      {member.quick_pin.clone().unwrap_or_default()}
+                    }
+                  }
+                  td {
+                    if let Some(at) = open_at(member.id) {
+                      span { class: "inline-flex items-center gap-1.5 text-xs font-semibold text-success",
+                        ui::LiveDot {}
+                        "Here since {fmt::time(at)}"
+                      }
+                    }
+                  }
+                  td { class: "text-right whitespace-nowrap",
+                    if check_others {
+                      button {
+                        class: "btn btn-sm btn-ghost btn-square",
+                        title: if open.contains(&member.id) { "Check out" } else { "Check in" },
+                        onclick: {
+                            let m = member.clone();
+                            move |_| dialog.set(Some(Dialog::Check(m.clone())))
+                        },
+                        Icon { i: if open.contains(&member.id) { I::LogOut } else { I::LogIn } }
+                      }
+                    }
+                    if write {
+                      button {
+                        class: "btn btn-sm btn-ghost btn-square",
+                        title: "Edit",
+                        onclick: {
+                            let m = member.clone();
+                            move |_| dialog.set(Some(Dialog::Edit(Some(m.clone()))))
+                        },
+                        Icon { i: I::Pencil }
+                      }
+                    }
+                    if delete {
+                      button {
+                        class: "btn btn-sm btn-ghost btn-square text-error",
+                        title: "Delete",
+                        onclick: {
+                            let m = member.clone();
+                            move |_| dialog.set(Some(Dialog::Delete(m.clone())))
+                        },
+                        Icon { i: I::Trash }
+                      }
                     }
                   }
                 }
@@ -490,7 +563,7 @@ fn MemberDialog(member: Option<TeamMember>, on_close: EventHandler) -> Element {
         }
         div { class: "modal-action",
           button {
-            class: "btn",
+            class: "btn btn-ghost",
             r#type: "button",
             onclick: move |_| on_close.call(()),
             "Cancel"
@@ -538,7 +611,7 @@ fn CheckDialog(member: TeamMember, on_close: EventHandler) -> Element {
       ui::Modal { title: "Check out {name}", on_close,
         p { "Check {name} out of {place}?" }
         div { class: "modal-action",
-          button { class: "btn", onclick: move |_| on_close.call(()), "Cancel" }
+          button { class: "btn btn-ghost", onclick: move |_| on_close.call(()), "Cancel" }
           button {
             class: "btn btn-primary",
             onclick: move |_| async move {
@@ -583,7 +656,7 @@ fn CheckDialog(member: TeamMember, on_close: EventHandler) -> Element {
         }
       }
       div { class: "modal-action",
-        button { class: "btn", onclick: move |_| on_close.call(()), "Cancel" }
+        button { class: "btn btn-ghost", onclick: move |_| on_close.call(()), "Cancel" }
       }
     }
   }

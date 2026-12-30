@@ -6,6 +6,7 @@ use shared::{
 
 use crate::{
   api,
+  icons::{I, Icon},
   live::{self, can},
   ui::{self, done},
 };
@@ -44,8 +45,9 @@ pub fn Users() -> Element {
       actions: rsx! {
         if write {
           button {
-            class: "btn btn-primary",
+            class: "btn btn-primary gap-2",
             onclick: move |_| dialog.set(Some(Dialog::Edit(None))),
+            Icon { i: I::Plus }
             "Add user"
           }
         }
@@ -87,22 +89,24 @@ pub fn Users() -> Element {
                   } else {
                     if write {
                       button {
-                        class: "btn btn-sm btn-ghost",
+                        class: "btn btn-sm btn-ghost btn-square",
+                        title: "Edit",
                         onclick: {
                             let u = user.clone();
                             move |_| dialog.set(Some(Dialog::Edit(Some(u.clone()))))
                         },
-                        "Edit"
+                        Icon { i: I::Pencil }
                       }
                     }
                     if delete {
                       button {
-                        class: "btn btn-sm btn-ghost text-error",
+                        class: "btn btn-sm btn-ghost btn-square text-error",
+                        title: "Delete",
                         onclick: {
                             let u = user.clone();
                             move |_| dialog.set(Some(Dialog::Delete(u.clone())))
                         },
-                        "Delete"
+                        Icon { i: I::Trash }
                       }
                     }
                   }
@@ -219,7 +223,7 @@ fn UserDialog(user: Option<User>, roles: Vec<RoleView>, on_close: EventHandler) 
         }
         div { class: "modal-action",
           button {
-            class: "btn",
+            class: "btn btn-ghost",
             r#type: "button",
             onclick: move |_| on_close.call(()),
             "Cancel"

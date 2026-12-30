@@ -7,13 +7,369 @@
 @import "./brand/tokens.css";
 
 :root {
+  --radius-selector: 0.125rem;
+  --radius-field: 0.125rem;
+  --radius-box: 0.125rem;
   --tk-overtime: #f47230;
+  --tk-bg: #e9ecf0;
+  --tk-line: #d5dae1;
+  --tk-rail: #0c1724;
+  --tk-gold: #b8860b;
+  --tk-silver: #7c8794;
+  --tk-bronze: #a0522d;
+  --tk-shadow: 0 1px 0 rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.08);
+  --tk-lift: 0 10px 30px -8px rgb(15 23 42 / 0.25);
 }
 [data-theme="rw-dark"] {
   --tk-overtime: #e76624;
+  --tk-bg: #141920;
+  --tk-line: #323a47;
+  --tk-rail: #0d1117;
+  --tk-gold: #e0b341;
+  --tk-silver: #aab4c0;
+  --tk-bronze: #d08a5c;
+  --tk-shadow: 0 1px 0 rgb(0 0 0 / 0.3);
+  --tk-lift: 0 12px 32px -8px rgb(0 0 0 / 0.6);
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     --tk-overtime: #e76624;
+    --tk-bg: #141920;
+    --tk-line: #323a47;
+    --tk-rail: #0d1117;
+    --tk-gold: #e0b341;
+    --tk-silver: #aab4c0;
+    --tk-bronze: #d08a5c;
+    --tk-shadow: 0 1px 0 rgb(0 0 0 / 0.3);
+    --tk-lift: 0 12px 32px -8px rgb(0 0 0 / 0.6);
+  }
+}
+
+@theme {
+  --color-overtime: var(--tk-overtime);
+  --color-line: var(--tk-line);
+  --color-app: var(--tk-bg);
+  --color-rail: var(--tk-rail);
+  --color-gold: var(--tk-gold);
+  --color-silver: var(--tk-silver);
+  --color-bronze: var(--tk-bronze);
+  --animate-rise: rise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pop: pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  --animate-fade: fade 0.2s ease-out both;
+  --animate-slide: slide 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pulse-dot: pulse-dot 1.8s ease-out infinite;
+  --animate-flash: flash 1.4s ease-out both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes drain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes pulse-dot {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, currentColor 60%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+@keyframes marquee {
+  to {
+    transform: translateY(-50%);
+  }
+}
+@keyframes flash {
+  from {
+    background: color-mix(in oklab, var(--color-success) 28%, var(--color-base-100));
+  }
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--tk-bg);
+    -webkit-font-smoothing: antialiased;
+  }
+  td,
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-primary) 30%, transparent);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--tk-line) transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .card {
+    background: var(--color-base-100);
+    border: 1px solid var(--tk-line);
+    box-shadow: var(--tk-shadow);
+  }
+  .table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--color-base-100);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    box-shadow: inset 0 -1px 0 var(--tk-line);
+  }
+  .table tbody tr {
+    transition: background-color 0.12s;
+  }
+  .table tbody tr:hover {
+    background: color-mix(in oklab, var(--color-primary) 5%, transparent);
+  }
+  .table :where(thead tr, tbody tr:not(:last-child)) {
+    border-bottom-color: var(--tk-line);
+  }
+  .badge {
+    height: 1.375rem;
+    padding-inline: 0.5rem;
+    font-weight: 600;
+    font-size: 0.625rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border-radius: 0;
+  }
+  .table :where(td) {
+    padding-block: 0.625rem;
+  }
+  .btn {
+    font-weight: 600;
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      color 0.15s,
+      transform 0.08s;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .modal-box {
+    border: 1px solid var(--tk-line);
+    box-shadow: var(--tk-lift);
+    animation: pop 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  }
+  .modal-backdrop {
+    background: rgb(5 10 20 / 0.55);
+    backdrop-filter: blur(2px);
+    animation: fade 0.2s ease-out both;
+  }
+  .tabs-box {
+    background: var(--color-base-100);
+    border: 1px solid var(--tk-line);
+    box-shadow: none;
+    padding: 2px;
+  }
+  .tabs-box .tab {
+    font-weight: 600;
+    font-size: 0.8125rem;
+  }
+  .tabs-box .tab-active {
+    background: var(--color-primary) !important;
+    color: var(--color-primary-content) !important;
+    box-shadow: none !important;
+  }
+  .input,
+  .select,
+  .textarea {
+    border-color: var(--tk-line);
+    background: var(--color-base-100);
+  }
+  .alert {
+    border-radius: 0;
+  }
+  .stats {
+    border: 1px solid var(--tk-line);
+    border-radius: 0;
+  }
+  .dropdown-content {
+    border: 1px solid var(--tk-line);
+    box-shadow: var(--tk-lift);
+  }
+  .panel {
+    background: var(--color-base-100);
+    border: 1px solid var(--tk-line);
+    box-shadow: var(--tk-shadow);
+  }
+  .kpi {
+    position: relative;
+    background: var(--color-base-100);
+    border: 1px solid var(--tk-line);
+    box-shadow: var(--tk-shadow);
+    padding: 0.875rem 1rem 1rem;
+    overflow: hidden;
+  }
+  .rail-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: 2.5rem;
+    padding: 0 1.125rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: rgb(255 255 255 / 0.6);
+    white-space: nowrap;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+  }
+  .rail-link:hover {
+    color: #fff;
+    background: rgb(255 255 255 / 0.05);
+  }
+  .rail-link.active {
+    color: #fff;
+    background: rgb(255 255 255 / 0.09);
+  }
+  .rail-link.active::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: var(--color-brand-400);
+  }
+  .tile {
+    position: relative;
+    background: var(--color-base-100);
+    border: 1px solid var(--tk-line);
+    box-shadow: var(--tk-shadow);
+    transition:
+      border-color 0.15s,
+      box-shadow 0.15s,
+      transform 0.1s;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .tile:hover {
+    border-color: color-mix(in oklab, var(--color-primary) 45%, var(--tk-line));
+  }
+  .tile:active {
+    transform: scale(0.985);
+  }
+  .key {
+    background: var(--color-base-100);
+    border: 1px solid var(--tk-line);
+    box-shadow: var(--tk-shadow);
+    font-size: 1.75rem;
+    font-weight: 600;
+    transition:
+      background-color 0.1s,
+      transform 0.08s;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .key:active {
+    transform: translateY(1px);
+    background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100));
+  }
+}
+
+@layer utilities {
+  .card-title {
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .eyebrow {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    opacity: 0.6;
+  }
+  .stagger > * {
+    animation: rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .stagger > *:nth-child(2) {
+    animation-delay: 25ms;
+  }
+  .stagger > *:nth-child(3) {
+    animation-delay: 50ms;
+  }
+  .stagger > *:nth-child(4) {
+    animation-delay: 75ms;
+  }
+  .stagger > *:nth-child(5) {
+    animation-delay: 100ms;
+  }
+  .stagger > *:nth-child(6) {
+    animation-delay: 125ms;
+  }
+  .stagger > *:nth-child(7) {
+    animation-delay: 150ms;
+  }
+  .stagger > *:nth-child(8) {
+    animation-delay: 175ms;
+  }
+  .stagger > *:nth-child(n + 9) {
+    animation-delay: 200ms;
+  }
+  .grow-bar {
+    transform-origin: left;
+    animation: grow 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .drain {
+    transform-origin: left;
+    animation: drain linear both;
+  }
+  .marquee {
+    animation: marquee linear infinite;
+  }
+  .marquee:hover {
+    animation-play-state: paused;
   }
 }

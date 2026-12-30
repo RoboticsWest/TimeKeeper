@@ -7,6 +7,7 @@ if (window.__timekeeperScan) document.removeEventListener("keydown", window.__ti
 window.__timekeeperScan = (event) => {
   const target = event.target;
   if (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable)) return;
+  if (document.querySelector("[data-no-scan]")) return;
   const now = Date.now();
   if (now - last > 500) buffer = "";
   last = now;
