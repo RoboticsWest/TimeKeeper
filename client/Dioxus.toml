@@ -1,0 +1,19 @@
+[application]
+name = "timekeeper"
+
+[web.app]
+title = "TimeKeeper"
+
+[web.watcher]
+index_on_404 = true
+watch_path = ["src", "tailwind.css"]
+
+[[web.proxy]]
+backend = "http://127.0.0.1:8080/api/"
+
+[bundle]
+identifier = "org.roboticswest.timekeeper"
+publisher = "Robotics West"
+icon = ["brand/icons/icon.png"]
+category = "Utility"
+short_description = "Check-ins and attendance for Robotics West"

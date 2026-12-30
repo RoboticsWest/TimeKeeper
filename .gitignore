@@ -27,3 +27,8 @@ HANDOFF.md
 handoff2.md
 
 _build
+
+# One-off data copy from the old server, kept out of the repo
+import/
+/client/brand/
+/client/assets/tailwind.css

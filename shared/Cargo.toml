@@ -1,0 +1,22 @@
+[package]
+name = "shared"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+sqlx = ["dep:sqlx", "dep:jiff-sqlx"]
+
+[dependencies]
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+sqlx = { version = "0.9", default-features = false, features = ["postgres", "derive", "uuid"], optional = true }
+jiff-sqlx = { version = "1", features = ["postgres"], optional = true }
+
+[dev-dependencies]
+
+[lints]
+workspace = true

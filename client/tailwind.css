@@ -1,0 +1,19 @@
+@import "tailwindcss";
+@source "./src/**/*.rs";
+@plugin "./brand/daisyui.mjs" {
+  themes: false;
+}
+@import "./brand/theme.css";
+@import "./brand/tokens.css";
+
+:root {
+  --tk-overtime: #f47230;
+}
+[data-theme="rw-dark"] {
+  --tk-overtime: #e76624;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --tk-overtime: #e76624;
+  }
+}

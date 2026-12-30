@@ -1,0 +1,39 @@
+[package]
+name = "client"
+version = "0.2.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+default = ["web"]
+web = ["dioxus/web"]
+desktop = ["dioxus/desktop", "dep:pcsc"]
+
+[dependencies]
+dioxus = { version = "0.7", features = ["router"] }
+futures-channel = "0.3.34"
+futures-util = "0.3.34"
+jiff.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+serde.workspace = true
+serde_json.workspace = true
+shared.workspace = true
+uuid.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+jiff = { workspace = true, features = ["js"] }
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+gloo-timers = { version = "0.3", features = ["futures"] }
+web-sys = { version = "0.3", features = ["WebSocket", "MessageEvent", "CloseEvent", "Event", "Storage", "Window", "Location", "Document", "HtmlElement", "Blob", "BlobPropertyBag", "Url", "HtmlAnchorElement", "File", "FileList", "HtmlInputElement"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { version = "1", features = ["rt", "time", "sync", "macros"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-native-roots"] }
+dirs = "6"
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "prefer-post-quantum", "std"] }
+pcsc = { version = "2.9", optional = true }
+
+[lints]
+workspace = true

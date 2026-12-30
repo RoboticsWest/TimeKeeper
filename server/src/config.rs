@@ -1,50 +1,25 @@
-use std::net::IpAddr;
+use std::{net::SocketAddr, path::PathBuf};
 
 use clap::Parser;
 
-#[derive(Parser, Debug, Clone)]
-#[command(version, about, long_about = None)]
-pub struct ServerConfig {
-  /// Binding Ip Address
-  #[arg(short, long, default_value = "0.0.0.0")]
-  pub addr: IpAddr,
+use crate::secret::Secret;
 
-  /// Binding Port for the web server
-  #[arg(short, long, default_value_t = 8080)]
-  pub web_port: u16,
-
-  /// Disable the built-in web server, leaving only the GraphQL API. Use when the Flutter
-  /// build is served by something else (e.g. a reverse proxy that serves the static files
-  /// and forwards `/graphql`, `/graphql/ws` and `/health` here).
-  #[arg(long)]
-  pub no_web: bool,
-
-  /// Directory holding the built Flutter web app, served by the built-in web server.
-  #[arg(long, default_value = "client/build/web")]
-  pub web_dir: String,
-
-  /// Binding Port for the GraphQL API endpoint (HTTP `/graphql` and WebSocket `/graphql/ws`)
-  #[arg(long, default_value_t = 4000)]
-  pub graphql_port: u16,
-
-  /// Postgres connection URL. If unset, an embedded Postgres instance is started automatically
-  /// under `.pgdata/` and used instead.
-  #[arg(long, env = "DATABASE_URL")]
-  pub database_url: Option<String>,
-
-  /// The path for the backups directory
-  #[arg(long, default_value = "backups")]
-  pub backups_path: String,
-
-  /// Admin password (if not provided, uses default or existing password in DB)
-  #[arg(long, env = "TK_ADMIN_PASSWORD")]
-  pub admin_password: Option<String>,
+#[derive(Debug, Parser)]
+#[command(version, about)]
+pub struct Config {
+  #[arg(long, env = "TIMEKEEPER_LISTEN", default_value = "127.0.0.1:8080")]
+  pub listen: SocketAddr,
+  /// Without it, an embedded Postgres runs under .pgdata/
+  #[arg(long, env = "DATABASE_URL", hide_env_values = true, value_parser = secret)]
+  pub database_url: Option<Secret<String>>,
+  /// The web client's files, served at /
+  #[arg(long, env = "TIMEKEEPER_WEB_DIR")]
+  pub web_dir: Option<PathBuf>,
+  /// Sets the reserved admin login's password at every start
+  #[arg(long, env = "TIMEKEEPER_ADMIN_PASSWORD", hide_env_values = true, value_parser = secret)]
+  pub admin_password: Option<Secret<String>>,
 }
 
-impl ServerConfig {
-  pub fn parse_from_cli() -> Self {
-    // Missing .env is not an error — flags/real env vars still work without one.
-    let _ = dotenvy::dotenv();
-    Self::parse()
-  }
+fn secret(value: &str) -> Result<Secret<String>, String> {
+  Ok(Secret::from(value.to_owned()))
 }

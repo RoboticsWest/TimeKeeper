@@ -1,0 +1,46 @@
+[graph]
+all-features = true
+exclude-dev = true
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+allow = [
+  "MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0",
+]
+confidence-threshold = 0.9
+exceptions = [
+  { allow = ["MPL-2.0"], crate = "cssparser" },
+  { allow = ["MPL-2.0"], crate = "cssparser-macros" },
+  { allow = ["MPL-2.0"], crate = "dtoa-short" },
+  { allow = ["MPL-2.0"], crate = "selectors" },
+  { allow = ["MPL-2.0"], crate = "option-ext" },
+  { allow = ["CC0-1.0"], crate = "base16" },
+  { allow = ["NCSA"], crate = "libfuzzer-sys" },
+  { allow = ["CDLA-Permissive-2.0"], crate = "webpki-root-certs" },
+  { allow = ["PostgreSQL"], crate = "postgresql_archive" },
+  { allow = ["PostgreSQL"], crate = "postgresql_commands" },
+  { allow = ["PostgreSQL"], crate = "postgresql_embedded" },
+  { allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots" },
+]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+  { crate = "openssl-sys", wrappers = ["native-tls", "openssl"], reason = "rustls only" },
+  { crate = "native-tls", wrappers = ["tungstenite"], reason = "rustls only; dioxus-desktop's devtools socket pulls it in" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
