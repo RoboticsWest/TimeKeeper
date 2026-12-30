@@ -30,3 +30,7 @@ unwrap_used = "warn"
 lto = "thin"
 codegen-units = 1
 strip = true
+
+[profile.wasm-release]
+inherits = "release"
+strip = false

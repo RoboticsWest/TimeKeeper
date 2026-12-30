@@ -1,0 +1,225 @@
+{
+  "nodes": {
+    "crane": {
+      "locked": {
+        "lastModified": 1796168165,
+        "narHash": "sha256-YWX0RjFUUEPLpV0YAtHc9YNWkcR8Y7RDJ97E5Dmo5gE=",
+        "owner": "ipetkov",
+        "repo": "crane",
+        "rev": "5b11710bb76ad7a97764dc630775a89d34d8c019",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ipetkov",
+        "repo": "crane",
+        "type": "github"
+      }
+    },
+    "infra": {
+      "inputs": {
+        "crane": "crane",
+        "nixpkgs": "nixpkgs",
+        "roboticswest-org": "roboticswest-org",
+        "roboticswest-org-prod": "roboticswest-org-prod",
+        "rust-overlay": "rust-overlay",
+        "rw-brand": "rw-brand",
+        "rw-brand-prod": "rw-brand-prod",
+        "sops-nix": "sops-nix",
+        "waroboticsplayoffs-com": "waroboticsplayoffs-com",
+        "waroboticsplayoffs-com-prod": "waroboticsplayoffs-com-prod"
+      },
+      "locked": {
+        "lastModified": 1798628446,
+        "narHash": "sha256-GoHdgT6v/MECjrVs8TbpGvQFmP4WoeqvfSjbFTq/3x0=",
+        "owner": "RoboticsWest",
+        "repo": "infra",
+        "rev": "7b8b40ff9d80410b83ae7c9bfbb8344b88f60a83",
+        "type": "github"
+      },
+      "original": {
+        "owner": "RoboticsWest",
+        "repo": "infra",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1796214477,
+        "narHash": "sha256-3bA0YD6HvigPzB3zsjIM2Q7KxflxFDV/+CqQG3n7F08=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "02c2b5b48355961ddce5bb2b7d5dd1a56449ed65",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-26.05",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "roboticswest-org": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797251303,
+        "narHash": "sha256-GRt2cKdaV+aSeBi0F1K1R0foWgSR+CgwgKzo00L/Dgo=",
+        "owner": "RoboticsWest",
+        "repo": "RoboticsWest.org",
+        "rev": "0a086aadebda3cf30fe73de3b3d5993c2d778a16",
+        "type": "github"
+      },
+      "original": {
+        "owner": "RoboticsWest",
+        "repo": "RoboticsWest.org",
+        "type": "github"
+      }
+    },
+    "roboticswest-org-prod": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797251303,
+        "narHash": "sha256-GRt2cKdaV+aSeBi0F1K1R0foWgSR+CgwgKzo00L/Dgo=",
+        "owner": "RoboticsWest",
+        "repo": "RoboticsWest.org",
+        "rev": "0a086aadebda3cf30fe73de3b3d5993c2d778a16",
+        "type": "github"
+      },
+      "original": {
+        "owner": "RoboticsWest",
+        "repo": "RoboticsWest.org",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "infra": "infra",
+        "rw-brand": "rw-brand_2"
+      }
+    },
+    "rust-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "infra",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796466421,
+        "narHash": "sha256-INKS/ZtvjXLYYer6IiYuZWTOlThOO5mYU5YprZkA4jc=",
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "rev": "3c1261f35bbe790053bfd44c4878ff968f70842e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oxalica",
+        "repo": "rust-overlay",
+        "type": "github"
+      }
+    },
+    "rw-brand": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798628367,
+        "narHash": "sha256-oMkqr06C5V/ipXMot56ECPxcPFm9y0ZKuniDTWZFTbQ=",
+        "owner": "RoboticsWest",
+        "repo": "rw-brand",
+        "rev": "59ef7b99226f9af5a1bc0a8142ce09d86bdb6526",
+        "type": "github"
+      },
+      "original": {
+        "owner": "RoboticsWest",
+        "repo": "rw-brand",
+        "type": "github"
+      }
+    },
+    "rw-brand-prod": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796794734,
+        "narHash": "sha256-pONJl2e/xAo9kbBFgnqmfbuMI+OmrPZ3aD5gFVMCMEk=",
+        "owner": "RoboticsWest",
+        "repo": "rw-brand",
+        "rev": "8091dfcb4457b0aef55429b90b68c66c7ad63547",
+        "type": "github"
+      },
+      "original": {
+        "owner": "RoboticsWest",
+        "repo": "rw-brand",
+        "type": "github"
+      }
+    },
+    "rw-brand_2": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798628367,
+        "narHash": "sha256-oMkqr06C5V/ipXMot56ECPxcPFm9y0ZKuniDTWZFTbQ=",
+        "owner": "RoboticsWest",
+        "repo": "rw-brand",
+        "rev": "59ef7b99226f9af5a1bc0a8142ce09d86bdb6526",
+        "type": "github"
+      },
+      "original": {
+        "owner": "RoboticsWest",
+        "ref": "v1.0.0",
+        "repo": "rw-brand",
+        "type": "github"
+      }
+    },
+    "sops-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "infra",
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796303628,
+        "narHash": "sha256-iTiR9jR4eQz71CPCpaVSbSRzKqRfwcEDDriQ+GNHLio=",
+        "owner": "Mic92",
+        "repo": "sops-nix",
+        "rev": "d797e27c9d03344ffafabb8552549441517b04df",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Mic92",
+        "repo": "sops-nix",
+        "type": "github"
+      }
+    },
+    "waroboticsplayoffs-com": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797251329,
+        "narHash": "sha256-FIQ9wE0f9nL4Xca6KIpZgG1+lP4qeUkySOeKH2mopPs=",
+        "owner": "RoboticsWest",
+        "repo": "WARoboticsPlayoffs.com",
+        "rev": "6171604cf6380815b6f77255e4ff5c07947c87c7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "RoboticsWest",
+        "repo": "WARoboticsPlayoffs.com",
+        "type": "github"
+      }
+    },
+    "waroboticsplayoffs-com-prod": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797251329,
+        "narHash": "sha256-FIQ9wE0f9nL4Xca6KIpZgG1+lP4qeUkySOeKH2mopPs=",
+        "owner": "RoboticsWest",
+        "repo": "WARoboticsPlayoffs.com",
+        "rev": "6171604cf6380815b6f77255e4ff5c07947c87c7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "RoboticsWest",
+        "repo": "WARoboticsPlayoffs.com",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
