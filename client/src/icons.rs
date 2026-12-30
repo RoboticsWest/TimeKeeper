@@ -3,6 +3,9 @@ use dioxus::prelude::*;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum I {
   Clock,
+  Sun,
+  Moon,
+  Contrast,
   Users,
   Calendar,
   Pin,
@@ -41,6 +44,19 @@ pub enum I {
 impl I {
   const fn paths(self) -> &'static [&'static str] {
     match self {
+      Self::Sun => &[
+        "M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0",
+        "M12 2v2",
+        "M12 20v2",
+        "m4.93 4.93 1.41 1.41",
+        "m17.66 17.66 1.41 1.41",
+        "M2 12h2",
+        "M20 12h2",
+        "m6.34 17.66-1.41 1.41",
+        "m19.07 4.93-1.41 1.41",
+      ],
+      Self::Moon => &["M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"],
+      Self::Contrast => &["M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0", "M12 18a6 6 0 0 0 0-12v12Z"],
       Self::Clock => &["M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0", "M12 6v6l4 2"],
       Self::Users => &[
         "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",

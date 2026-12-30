@@ -68,6 +68,7 @@ fn main() {
 
 #[component]
 fn App() -> Element {
+  use_effect(|| device::DEVICE.read().theme.apply());
   rsx! {
     document::Title { "TimeKeeper" }
     document::Link { rel: "icon", href: ICON }
@@ -210,7 +211,8 @@ fn Frame() -> Element {
           }
         }
         Link { to: Route::Kiosk {}, class: "flex items-center gap-3 px-1",
-          img { src: LOGO, class: "h-8" }
+          img { src: LOGO, class: "h-8 dark:hidden" }
+          img { src: LOGO_WHITE, class: "hidden h-8 dark:block" }
           span { class: "hidden border-l border-line pl-3 font-bold sm:inline", "TimeKeeper" }
         }
         div { class: "ml-auto flex items-center gap-2",
@@ -226,6 +228,7 @@ fn Frame() -> Element {
               Icon { i: I::Monitor, class: "size-5" }
             }
           }
+          ThemeButton {}
           span { class: "hidden text-sm font-semibold md:inline", "{username}" }
           button {
             class: "btn btn-ghost gap-2",
@@ -301,6 +304,25 @@ fn Frame() -> Element {
 }
 
 #[component]
+fn ThemeButton() -> Element {
+  let theme = device::DEVICE.read().theme;
+  let icon = match theme {
+    device::Theme::System => I::Contrast,
+    device::Theme::Light => I::Sun,
+    device::Theme::Dark => I::Moon,
+  };
+  rsx! {
+    button {
+      class: "btn btn-ghost btn-square",
+      title: "Theme: {theme.label()}. Click to change.",
+      "aria-label": "Theme: {theme.label()}",
+      onclick: move |_| device::update(|d| d.theme = d.theme.next()),
+      Icon { i: icon, class: "size-5" }
+    }
+  }
+}
+
+#[component]
 fn Login() -> Element {
   let mut username = use_signal(String::new);
   let mut password = use_signal(String::new);
@@ -346,7 +368,8 @@ fn Login() -> Element {
       }
       div { class: "flex items-center justify-center bg-base-100 p-6",
         form { class: "flex w-full max-w-sm flex-col gap-3 animate-rise", onsubmit: submit,
-          img { src: LOGO, class: "mb-6 h-10 self-start lg:hidden" }
+          img { src: LOGO, class: "mb-6 h-10 self-start lg:hidden dark:hidden" }
+          img { src: LOGO_WHITE, class: "mb-6 hidden h-10 self-start dark:block lg:!hidden" }
           if has_logo {
             img {
               src: "{device::base_url()}/api/logo",
